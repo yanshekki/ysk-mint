@@ -3,6 +3,7 @@ pragma solidity ^0.8.22;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {LaunchErrors} from "../errors/LaunchErrors.sol";
 import {LaunchValidation} from "../libraries/LaunchValidation.sol";
 import {UniswapV2Adapter} from "../dex/UniswapV2Adapter.sol";
@@ -10,7 +11,7 @@ import {DexGate} from "../dex/DexGate.sol";
 import {ILiquidityLocker} from "../interfaces/ILiquidityLocker.sol";
 import {ILiquidityManager} from "../interfaces/ILiquidityManager.sol";
 
-contract LiquidityManager is ILiquidityManager {
+contract LiquidityManager is ILiquidityManager, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     address public immutable override locker;
@@ -29,7 +30,7 @@ contract LiquidityManager is ILiquidityManager {
         uint256 amountETHMin,
         uint8 lockMode,
         uint64 lockDuration
-    ) external payable returns (uint256 lockId, uint256 liquidity, address lpToken) {
+    ) external payable nonReentrant returns (uint256 lockId, uint256 liquidity, address lpToken) {
         DexGate.requireV2Compatible(dexKind);
         return _addAndLock(msg.sender, token, router, tokenAmount, amountTokenMin, amountETHMin, lockMode, lockDuration);
     }
@@ -42,7 +43,7 @@ contract LiquidityManager is ILiquidityManager {
         uint256 amountETHMin,
         uint8 lockMode,
         uint64 lockDuration
-    ) external payable override returns (uint256 lockId, uint256 liquidity, address lpToken) {
+    ) external payable override nonReentrant returns (uint256 lockId, uint256 liquidity, address lpToken) {
         return _addAndLock(msg.sender, token, router, tokenAmount, amountTokenMin, amountETHMin, lockMode, lockDuration);
     }
 

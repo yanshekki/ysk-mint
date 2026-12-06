@@ -8,7 +8,8 @@ import { canonicalLocale } from "../../lib/locale.ts";
 import { cacheWipe } from "../../lib/defi/cache.ts";
 import { listConnected, MAX_ADDRS, MAX_WATCH, useAddressSets } from "../../lib/addressSets.ts";
 import { useNativeWallets } from "../../lib/nativeWallets.ts";
-import { BUY_GREEN, SELL_RED, useUserSettings, type QuotePriority, type QuoteSide } from "../../lib/userSettings.ts";
+import { BUY_GREEN, SELL_RED, useUserSettings, type QuotePriority, type QuoteSide, type ThemeMode } from "../../lib/userSettings.ts";
+import { SegmentedTabs } from "../../shared/ui/SegmentedTabs.tsx";
 import { AddrAddBar, AddrRow } from "./AddrFields.tsx";
 import { OutboundFields } from "./OutboundFields.tsx";
 import { RpcSettings } from "./RpcSettings.tsx";
@@ -104,23 +105,35 @@ export function SettingsPage() {
       </div>
       <div className="workspace-scroll">
         <div className="me-desk">
-          <div className="me-desk-tabs" role="tablist">
-            {TABS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={tab === id}
-                className={`me-chip ${tab === id ? "me-chip-on" : ""}`}
-                onClick={() => setTab(id)}
-              >
-                {t(tabLabel(id))}
-              </button>
-            ))}
-          </div>
+          <SegmentedTabs
+            ariaLabel={t("nav.settings")}
+            value={tab}
+            onChange={(next) => setTab(next)}
+            items={TABS.map((id) => ({ id, label: t(tabLabel(id)) }))}
+          />
 
           {tab === "display" ? (
             <section className="me-card" role="tabpanel">
+              <SetItem title={t("settings.theme", { defaultValue: "Theme" })} hint={t("settings.themeHint", { defaultValue: "Switch between Daylight Crisp, Obsidian Pro Dark, or follow system." })}>
+                <div className="me-chips">
+                  {(
+                    [
+                      ["system", t("settings.themeAuto", { defaultValue: "Auto" })],
+                      ["light", t("settings.themeLight", { defaultValue: "Light" })],
+                      ["dark", t("settings.themeDark", { defaultValue: "Dark" })],
+                    ] as Array<[ThemeMode, string]>
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`me-chip ${s.theme === id ? "me-chip-on" : ""}`}
+                      onClick={() => s.patch({ theme: id })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </SetItem>
               <SetItem title={t("nav.lang")} hint={t("settings.langHint")}>
                 <div className="me-chips">
                   {LOCALES.map((l) => (

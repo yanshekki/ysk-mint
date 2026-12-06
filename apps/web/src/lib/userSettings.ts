@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { GLOBAL_RPC_PROVIDERS, type RpcGlobalProvider } from "./rpcCatalog.ts";
@@ -6,11 +7,14 @@ import { DEFI_SCAN_KINDS, disabledForChainPreset, disabledForDefiPreset, type De
 export const BUY_GREEN = "#10b981";
 export const SELL_RED = "#ef4444";
 
+export type ThemeMode = "system" | "light" | "dark";
+export type ResolvedTheme = "light" | "dark";
 export type QuoteSide = "right" | "left";
 export type QuotePriority = "stable-gas" | "gas-stable";
 export type RpcStrategy = "preferred" | "random";
 
 export type UserSettings = {
+  theme: ThemeMode;
   liveDock: boolean;
   hideZero: boolean;
   autoOrient: boolean;
@@ -29,6 +33,7 @@ export type UserSettings = {
 };
 
 export const SETTINGS_DEFAULTS: UserSettings = {
+  theme: "system",
   liveDock: true,
   hideZero: true,
   autoOrient: true,
@@ -122,6 +127,7 @@ export const useUserSettings = create<Store>()(
         const base = {
           ...SETTINGS_DEFAULTS,
           ...s,
+          theme: s.theme === "light" || s.theme === "dark" ? s.theme : ("system" as const),
           rpcStrategy: s.rpcStrategy === "random" ? "random" : "preferred",
           rpcProvider: asRpcProvider(s.rpcProvider),
           rpcPickByChain: s.rpcPickByChain ?? {},
@@ -154,7 +160,51 @@ export function applyTradeColors(buy = useUserSettings.getState().buyColor, sell
   document.documentElement.style.setProperty("--trade-sell", sell);
 }
 
+function prefersDark(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+export function resolveTheme(theme: ThemeMode = useUserSettings.getState().theme): ResolvedTheme {
+  if (theme === "light" || theme === "dark") return theme;
+  return prefersDark() ? "dark" : "light";
+}
+
+const themeSubs = new Set<() => void>();
+let currentResolvedTheme: ResolvedTheme = "light";
+
+export function applyTheme(theme: ThemeMode = useUserSettings.getState().theme) {
+  if (typeof document === "undefined") return;
+  const resolved = resolveTheme(theme);
+  currentResolvedTheme = resolved;
+  document.documentElement.dataset.theme = resolved;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", resolved === "dark" ? "#080c14" : "#ffffff");
+  for (const fn of themeSubs) fn();
+}
+
+export function useResolvedTheme(): ResolvedTheme {
+  return useSyncExternalStore(
+    (cb) => {
+      themeSubs.add(cb);
+      return () => themeSubs.delete(cb);
+    },
+    () => currentResolvedTheme,
+    () => "light",
+  );
+}
+
 if (typeof document !== "undefined") {
   applyTradeColors();
-  useUserSettings.subscribe((s) => applyTradeColors(s.buyColor, s.sellColor));
+  applyTheme();
+  useUserSettings.subscribe((s) => {
+    applyTradeColors(s.buyColor, s.sellColor);
+    applyTheme(s.theme);
+  });
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    mq.addEventListener("change", () => {
+      if (useUserSettings.getState().theme === "system") applyTheme("system");
+    });
+  }
 }

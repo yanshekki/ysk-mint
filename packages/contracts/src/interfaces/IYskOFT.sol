@@ -27,6 +27,8 @@ interface IYskOFT {
     event PeerSet(uint32 indexed eid, bytes32 peer);
     event OFTSent(bytes32 indexed guid, uint32 indexed dstEid, address indexed from, uint256 amountLD);
     event OFTReceived(bytes32 indexed guid, uint32 indexed srcEid, address indexed to, uint256 amountLD);
+    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
+    event SupplyFixed();
 
     function initialize(InitParams calldata params) external;
     function endpoint() external view returns (address);
@@ -53,4 +55,7 @@ interface IYskOFT {
         bytes calldata extraData
     ) external payable;
     function mint(address to, uint256 amount) external;
+    function transferOwnership(address newOwner) external;
+    function renounceOwnership() external;
+    function renounceMinting() external;
 }

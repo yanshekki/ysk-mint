@@ -104,6 +104,12 @@ export function StepBasics() {
       </div>
       <div>
         <p className="mb-2 text-[14px] font-bold">{t("wizard.basics.supply")}</p>
+        <input
+          className="field-text num mb-2"
+          inputMode="numeric"
+          value={w.totalSupply}
+          onChange={(e) => w.set({ totalSupply: e.target.value.replace(/[^0-9]/g, "") })}
+        />
         <ChipGroup
           ariaLabel="supply"
           value={w.totalSupply}
@@ -333,7 +339,13 @@ export function StepLiquidity() {
         </p>
       </div>
       <div>
-        <p className="mb-2 text-[14px] font-bold">{t("wizard.liquidity.nativeAmount")}</p>
+        <p className="mb-2 text-[14px] font-bold">{t("wizard.liquidity.nativeAmount")} ({nat})</p>
+        <input
+          className="field-text num mb-2"
+          inputMode="decimal"
+          value={w.lpNativeAmount}
+          onChange={(e) => w.set({ lpNativeAmount: e.target.value })}
+        />
         <ChipGroup
           ariaLabel="lp-native"
           value={w.lpNativeAmount}

@@ -95,4 +95,22 @@ contract TokenModulesTest is Test {
             uint8(LaunchEnums.DexKind.UniswapV3), address(token), address(1), 1, 0, 0, 1, 0
         );
     }
+
+    function test_ownershipAndMintRenounce() public {
+        address safe = address(0x5AFE);
+        vm.prank(owner);
+        token.renounceMinting();
+        assertEq(token.supplyMode(), uint8(LaunchEnums.SupplyMode.Fixed));
+        vm.prank(owner);
+        vm.expectRevert(LaunchErrors.MintNotAllowed.selector);
+        token.mint(user, 1 ether);
+
+        vm.prank(owner);
+        token.transferOwnership(safe);
+        assertEq(token.owner(), safe);
+
+        vm.prank(safe);
+        token.renounceOwnership();
+        assertEq(token.owner(), address(0));
+    }
 }

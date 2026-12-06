@@ -59,6 +59,8 @@ import { readExtraLending, type LendCard } from "../../lib/lendingExtra.ts";
 import { readNativeLending } from "../../lib/lendingNative.ts";
 import { SortHead, useSort, type SortDir } from "../../shared/ui/SortTable.tsx";
 import { Metric } from "../../shared/ui/Metric.tsx";
+import { SegmentedTabs } from "../../shared/ui/SegmentedTabs.tsx";
+import { SkeletonRows } from "../../shared/ui/Skeleton.tsx";
 import { readBurrow } from "../../lib/nearDex.ts";
 import {
   lstStakeLines,
@@ -506,6 +508,7 @@ export function MePage() {
   const [shared, setShared] = useState(false);
   const [shareNote, setShareNote] = useState("");
   const [peekOpen, setPeekOpen] = useState(false);
+  const [showAllIds, setShowAllIds] = useState(false);
   const [deskTab, setDeskTab] = useState<"holdings" | "nft" | "txs">("holdings");
   const peeking = snap.activeId === "peek";
   const peekCanBack = usePeekBack();
@@ -1195,6 +1198,16 @@ export function MePage() {
   const unquoted = allValues.filter((v) => v == null).length;
   const total = quoted.reduce((a, b) => a + b, 0);
 
+  const walletUsd = walletRows.reduce(
+    (n, r) => n + (valued(r.raw, rowDecimals(r), quotes.get(quoteKey(r.chainId ?? 0, r.contract, r.native))) ?? 0),
+    0,
+  );
+  const lendUsd = Math.max(0, brandsUsd(lendBrands) ?? 0);
+  const lpUsd = Math.max(0, brandsUsd(lpBrands) ?? 0);
+  const stakeUsd = Math.max(0, brandsUsd(stakeBrands) ?? 0);
+  const allocSum = walletUsd + lendUsd + lpUsd + stakeUsd;
+  const anyChainLoading = buckets.some((g) => g.loading);
+
   const chipCount = (id: number | "all") => {
     const rows = id === "all" ? buckets.flatMap((g) => g.rows) : (buckets.find((g) => g.id === id)?.rows ?? []);
     const nWallet = rows.filter((r) => {
@@ -1344,10 +1357,58 @@ export function MePage() {
             </section>
           ) : (
             <>
+              {deskTab === "holdings" && allocSum > 0 ? (
+                <section className="cockpit-hero" aria-label={t("me.title")}>
+                  <div className="alloc-wrap">
+                    <div className="alloc-bar">
+                      {walletUsd > 0 ? <span className="alloc-seg" style={{ width: `${(walletUsd / allocSum) * 100}%`, background: "#3b82f6" }} /> : null}
+                      {stakeUsd > 0 ? <span className="alloc-seg" style={{ width: `${(stakeUsd / allocSum) * 100}%`, background: "#10b981" }} /> : null}
+                      {lpUsd > 0 ? <span className="alloc-seg" style={{ width: `${(lpUsd / allocSum) * 100}%`, background: "#8b5cf6" }} /> : null}
+                      {lendUsd > 0 ? <span className="alloc-seg" style={{ width: `${(lendUsd / allocSum) * 100}%`, background: "#f59e0b" }} /> : null}
+                    </div>
+                    <div className="alloc-legend">
+                      <div className="alloc-item">
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 650 }}>
+                          <i className="alloc-dot" style={{ background: "#3b82f6" }} />
+                          {t("me.wallet")}
+                        </span>
+                        <b className="num">{fmtUsdc(walletUsd)}</b>
+                      </div>
+                      <div className="alloc-item">
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 650 }}>
+                          <i className="alloc-dot" style={{ background: "#10b981" }} />
+                          {t("me.catStake")}
+                        </span>
+                        <b className="num">{fmtUsdc(stakeUsd)}</b>
+                      </div>
+                      <div className="alloc-item">
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 650 }}>
+                          <i className="alloc-dot" style={{ background: "#8b5cf6" }} />
+                          {t("me.catLp")}
+                        </span>
+                        <b className="num">{fmtUsdc(lpUsd)}</b>
+                      </div>
+                      <div className="alloc-item">
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 650 }}>
+                          <i className="alloc-dot" style={{ background: "#f59e0b" }} />
+                          {t("me.catLend")}
+                        </span>
+                        <b className="num">{fmtUsdc(lendUsd)}</b>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              ) : null}
+
               <div className="me-ids">
-                {snap.addrs.map((a) => (
+                {(showAllIds ? snap.addrs : snap.addrs.slice(0, 4)).map((a) => (
                   <AddrIdCard key={a.id} kind={a.kind} value={a.value} label={a.label} connected={a.source === "connected"} />
                 ))}
+                {snap.addrs.length > 4 ? (
+                  <button type="button" className="me-chip" onClick={() => setShowAllIds((v) => !v)}>
+                    {showAllIds ? t("lp.lessChains") : `+${snap.addrs.length - 4}`}
+                  </button>
+                ) : null}
               </div>
 
               {peekCanBack ? (
@@ -1359,25 +1420,42 @@ export function MePage() {
                 </div>
               ) : null}
 
-              <div className="me-desk-tabs">
-                <button type="button" className={`me-chip ${deskTab === "holdings" ? "me-chip-on" : ""}`} onClick={() => setDeskTab("holdings")}>
-                  {t("me.title")}
-                </button>
-                <button
-                  type="button"
-                  className={`me-chip ${deskTab === "nft" ? "me-chip-on" : ""}`}
-                  onClick={() => {
-                    setDeskTab("nft");
-                    if (filter !== "all" && !nftIndexed(filter)) setFilter("all");
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+                <SegmentedTabs
+                  ariaLabel={t("me.title")}
+                  value={deskTab}
+                  onChange={(next) => {
+                    setDeskTab(next);
+                    if (next === "nft" && filter !== "all" && !nftIndexed(filter)) setFilter("all");
                   }}
-                >
-                  {t("me.nftTitle")}
-                  {deskTab === "nft" ? <span className="me-count">{nfts.loading && !nfts.sets.length ? "…" : nfts.pieceCount("all")}</span> : null}
-                </button>
-                <button type="button" className={`me-chip ${deskTab === "txs" ? "me-chip-on" : ""}`} onClick={() => setDeskTab("txs")}>
-                  {t("me.txTitle")}
-                  {deskTab === "txs" ? <span className="me-count">{txs.loading ? "…" : txs.rows.length}</span> : null}
-                </button>
+                  items={[
+                    { id: "holdings", label: t("me.title"), badge: chipCount("all") || undefined },
+                    {
+                      id: "nft",
+                      label: t("me.nftTitle"),
+                      badge: deskTab === "nft" ? (nfts.loading && !nfts.sets.length ? "…" : nfts.pieceCount("all")) : undefined,
+                    },
+                    {
+                      id: "txs",
+                      label: t("me.txTitle"),
+                      badge: deskTab === "txs" ? (txs.loading ? "…" : txs.rows.length) : undefined,
+                    },
+                  ]}
+                />
+                {deskTab === "holdings" ? (
+                  <label className="me-hide-zero" style={{ marginInlineStart: 0 }}>
+                    <input
+                      type="checkbox"
+                      checked={hideZero}
+                      onChange={(e) => {
+                        const on = e.target.checked;
+                        patchSettings({ hideZero: on });
+                        if (on && filter !== "all" && chipCount(filter) === 0) setFilter("all");
+                      }}
+                    />
+                    {t("me.hideZero")}
+                  </label>
+                ) : null}
               </div>
 
               <div className="me-chips-bar">
@@ -1403,20 +1481,6 @@ export function MePage() {
                       </button>
                     ))}
                 </div>
-                {deskTab === "holdings" ? (
-                  <label className="me-hide-zero">
-                    <input
-                      type="checkbox"
-                      checked={hideZero}
-                      onChange={(e) => {
-                        const on = e.target.checked;
-                        patchSettings({ hideZero: on });
-                        if (on && filter !== "all" && chipCount(filter) === 0) setFilter("all");
-                      }}
-                    />
-                    {t("me.hideZero")}
-                  </label>
-                ) : null}
               </div>
 
               {deskTab === "txs" ? (
@@ -1531,11 +1595,15 @@ export function MePage() {
               <section className="me-card">
                 <div className="me-card-head">
                   <b>{t("me.wallet")}</b>
-                  <span className="me-count">{fmtUsdc(walletRows.reduce((n, r) => n + (valued(r.raw, rowDecimals(r), quotes.get(quoteKey(r.chainId ?? 0, r.contract, r.native))) ?? 0), 0))}</span>
+                  <span className="me-count">{fmtUsdc(walletUsd)}</span>
                 </div>
                 <ValueHeads sort={walletSort} />
                 {walletRows.length === 0 ? (
-                  <p className="me-card-empty">{t("me.emptyChain")}</p>
+                  anyChainLoading ? (
+                    <SkeletonRows count={6} />
+                  ) : (
+                    <p className="me-card-empty">{t("me.emptyChain")}</p>
+                  )
                 ) : (
                   <div className="me-list">
                     {walletSort.sorted.map((r) => {

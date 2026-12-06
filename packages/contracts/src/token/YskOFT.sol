@@ -30,6 +30,7 @@ contract YskOFT is ERC20, IYskOFT {
     Limits.Data internal _limits;
     AccessLists.Data internal _access;
     mapping(address => bool) public isDexPair;
+    mapping(address => bool) public isExempt;
     uint16 public buyTaxBps;
     uint16 public sellTaxBps;
     address public taxRecipient;
@@ -106,12 +107,39 @@ contract YskOFT is ERC20, IYskOFT {
         isDexPair[pair] = value;
     }
 
+    function setExempt(address account, bool value) external onlyOwner {
+        LaunchValidation.validateNonZeroAddress(account);
+        isExempt[account] = value;
+    }
+
     function setTax(uint16 buyBps, uint16 sellBps, address recipient) external onlyOwner {
-        _requireModule(LaunchEnums.ModuleFlag.BuyTax);
+        uint16 taxMask = LaunchEnums.moduleBit(LaunchEnums.ModuleFlag.BuyTax)
+            | LaunchEnums.moduleBit(LaunchEnums.ModuleFlag.SellTax);
+        if (moduleFlags & taxMask == 0) {
+            revert LaunchErrors.ModuleDisabled(uint8(LaunchEnums.ModuleFlag.BuyTax));
+        }
         LaunchValidation.validateTax(buyBps, sellBps, recipient);
         buyTaxBps = buyBps;
         sellTaxBps = sellBps;
         taxRecipient = recipient;
+    }
+
+    function transferOwnership(address newOwner) external override onlyOwner {
+        LaunchValidation.validateNonZeroAddress(newOwner);
+        address prev = _owner;
+        _owner = newOwner;
+        emit OwnershipTransferred(prev, newOwner);
+    }
+
+    function renounceOwnership() external override onlyOwner {
+        address prev = _owner;
+        _owner = address(0);
+        emit OwnershipTransferred(prev, address(0));
+    }
+
+    function renounceMinting() external override onlyOwner {
+        supplyMode = uint8(LaunchEnums.SupplyMode.Fixed);
+        emit SupplyFixed();
     }
 
     function _update(address from, address to, uint256 value) internal override {
@@ -121,20 +149,22 @@ contract YskOFT is ERC20, IYskOFT {
             if (moduleFlags & LaunchEnums.moduleBit(LaunchEnums.ModuleFlag.Blacklist) != 0) {
                 AccessLists.requireNotBlacklisted(_access, from, to);
             }
-            if (moduleFlags & LaunchEnums.moduleBit(LaunchEnums.ModuleFlag.MaxTx) != 0) {
-                Limits.enforceTx(_limits, value);
-            }
-            if (moduleFlags & LaunchEnums.moduleBit(LaunchEnums.ModuleFlag.MaxWallet) != 0) {
-                Limits.enforceWallet(_limits, balanceOf(to) + value);
-            }
-            uint16 bps;
-            if (isDexPair[from]) bps = buyTaxBps;
-            else if (isDexPair[to]) bps = sellTaxBps;
-            if (bps > 0) {
-                (uint256 tax, uint256 remaining) = TaxLib.take(value, bps);
-                if (tax > 0) super._update(from, taxRecipient, tax);
-                super._update(from, to, remaining);
-                return;
+            if (!isExempt[from] && !isExempt[to]) {
+                if (moduleFlags & LaunchEnums.moduleBit(LaunchEnums.ModuleFlag.MaxTx) != 0) {
+                    Limits.enforceTx(_limits, value);
+                }
+                if (moduleFlags & LaunchEnums.moduleBit(LaunchEnums.ModuleFlag.MaxWallet) != 0 && !isDexPair[to]) {
+                    Limits.enforceWallet(_limits, balanceOf(to) + value);
+                }
+                uint16 bps;
+                if (isDexPair[from]) bps = buyTaxBps;
+                else if (isDexPair[to]) bps = sellTaxBps;
+                if (bps > 0) {
+                    (uint256 tax, uint256 remaining) = TaxLib.take(value, bps);
+                    if (tax > 0) super._update(from, taxRecipient, tax);
+                    super._update(from, to, remaining);
+                    return;
+                }
             }
         }
         super._update(from, to, value);

@@ -8,7 +8,7 @@ import { featuredChains, isConfigured, launchContracts } from "@ysk-mint/config"
 import { useLpFeed, type LpFilter, type LpRow } from "../../lib/useLpFeed.ts";
 import { useDexMarkets, type MarketRow } from "../../lib/useDexMarkets.ts";
 import { useDexLp, type MyLpRow } from "../../lib/useDexLp.ts";
-import { fmtDepthUsd, fmtQuoteUsd, fmtUsdc } from "../../lib/defiQuotes.ts";
+import { fmtCompact, fmtDepthUsd, fmtQuoteUsd, fmtUsdc } from "../../lib/defiQuotes.ts";
 import { chainIcon } from "../../lib/chainIcon.ts";
 import { useNativeWallets } from "../../lib/nativeWallets.ts";
 import { useCardanoHoldings } from "../../lib/useHoldings.ts";
@@ -16,6 +16,8 @@ import { ChipBusy } from "../../shared/ui/LiveDock.tsx";
 import { useLiveStatus } from "../../lib/liveStatus.ts";
 import { SortHead, useSort } from "../../shared/ui/SortTable.tsx";
 import { Metric } from "../../shared/ui/Metric.tsx";
+import { SegmentedTabs } from "../../shared/ui/SegmentedTabs.tsx";
+import { SkeletonRows } from "../../shared/ui/Skeleton.tsx";
 import { useUserSettings } from "../../lib/userSettings.ts";
 import { isTokenizedUsEquityPair } from "../../lib/usEquity.ts";
 
@@ -239,6 +241,15 @@ export function LpPage() {
     return Number(r.liquidity);
   }, []);
   const lockSort = useSort(locks.rows, "amount", lockGet);
+  const marketStats = useMemo(() => {
+    let totalDepth = 0;
+    const chainsSet = new Set<number>();
+    for (const r of marketFiltered) {
+      if (r.depth && Number.isFinite(r.depth)) totalDepth += r.depth;
+      chainsSet.add(r.chainId);
+    }
+    return { totalDepth, pairs: marketFiltered.length, chains: chainsSet.size };
+  }, [marketFiltered]);
 
   return (
     <section className="workspace">
@@ -248,9 +259,35 @@ export function LpPage() {
           <h1>{t("nav.lp")}</h1>
           <p className="mt-1 text-[15px] text-text-sub">{t("lp.hint")}</p>
         </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <SegmentedTabs
+            value="crypto"
+            items={[
+              { id: "crypto", label: t("nav.lp"), href: "/" },
+              { id: "stocks", label: t("nav.stocks"), href: "/stocks" },
+            ]}
+          />
+          <Link to="/create" className="wallet-cta" style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 38, padding: "0 14px", fontSize: 13 }}>
+            ✦ {t("home.cta")}
+          </Link>
+        </div>
       </div>
       <div className="workspace-scroll">
         <div className="me-desk">
+          <div className="kpi-strip">
+            <div className="kpi-card">
+              <span className="kpi-card-label">{t("lp.depth")}</span>
+              <b className="kpi-card-val num">{markets.loading && !marketStats.totalDepth ? "…" : marketStats.totalDepth > 0 ? `$${fmtCompact(marketStats.totalDepth)}` : "—"}</b>
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-card-label">{t("lp.markets")}</span>
+              <b className="kpi-card-val num">{markets.loading && !marketStats.pairs ? "…" : marketStats.pairs}</b>
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-card-label">{t("lp.cols.chain")}</span>
+              <b className="kpi-card-val num">{markets.loading && !marketStats.chains ? "…" : marketStats.chains || visibleChains.length}</b>
+            </div>
+          </div>
           <div className="me-chips">
             <button type="button" className={`me-chip ${filter === "all" ? "me-chip-on" : ""}`} onClick={() => setChainFilter("all")}>
               {t("lp.all")}
@@ -335,7 +372,7 @@ export function LpPage() {
             {markets.error && !markets.rows.length ? (
               <p className="me-card-empty">{t("lp.rpcError")}</p>
             ) : !markets.rows.length && markets.loading ? (
-              <p className="me-card-empty">{readingShort ? t("lp.loadingChain", { chain: readingShort }) : t("lp.loading")}</p>
+              <SkeletonRows count={8} />
             ) : !markets.rows.length ? (
               <p className="me-card-empty">{t("lp.emptyMarkets")}</p>
             ) : !marketSort.sorted.length ? (

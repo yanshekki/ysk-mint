@@ -592,10 +592,25 @@
     "share": "カードをダウンロード",
     "shareNote": "このブラウザで描画します。",
     "shareMark": "mint.ysk.hk · 未監査",
-    "buy": "買う"
+    "buy": "買う",
+    "console": "オーナー管理コンソール",
+    "mintBtn": "発行",
+    "resumeBtn": "再開",
+    "peerTitle": "LayerZero ピア設定",
+    "peerBtn": "ピア設定"
   },
   "lock": {
-    "missing": "このロックのリンクは不完全です。"
+    "missing": "このロックのリンクは不完全です。",
+    "beneficiary": "受益者",
+    "locker": "ロッカー契約",
+    "status": "状態",
+    "unlocked": "ロック解除済",
+    "withdrawn": "引出済",
+    "withdrawBtn": "{{sym}} を引き出す",
+    "extendTitle": "ロック期間を延長",
+    "extendBtn": "+{{d}}日 延長",
+    "transferTitle": "受益権を移転",
+    "transferBtn": "移転する"
   },
   "settings": {
     "kicker": "設定",
@@ -761,7 +776,12 @@
       "lpExtra": "V2／Aerodrome LP、Raydium／Meteora／Orca、Rhea、Minswap、BENQI chef LP。",
       "stakeCore": "ネイティブステーク（ETH Beacon、SOL、NEAR、Hyperliquid…）と掲載 LST（Lido、kHYPE、sAVAX、stNEAR、mSOL…）。",
       "stakeExtra": "Avalanche P-Chain、Lido 出金キュー、sAVAX アンロック。"
-    }
+    },
+    "theme": "テーマ",
+    "themeHint": "ライト、ダーク、またはシステム設定に従います。",
+    "themeAuto": "自動",
+    "themeLight": "ライト",
+    "themeDark": "ダーク"
   },
   "about": {
     "kicker": "会社",

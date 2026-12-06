@@ -592,10 +592,25 @@
     "share": "تنزيل البطاقة",
     "shareNote": "تُرسم في هذا المتصفح.",
     "shareMark": "mint.ysk.hk · غير مدقّق",
-    "buy": "شراء"
+    "buy": "شراء",
+    "console": "Owner Console",
+    "mintBtn": "Mint",
+    "resumeBtn": "Resume",
+    "peerTitle": "LayerZero Peer (setPeer)",
+    "peerBtn": "Set Peer"
   },
   "lock": {
-    "missing": "رابط هذا القفل غير مكتمل."
+    "missing": "رابط هذا القفل غير مكتمل.",
+    "beneficiary": "Beneficiary",
+    "locker": "Locker",
+    "status": "Status",
+    "unlocked": "Unlocked",
+    "withdrawn": "Withdrawn",
+    "withdrawBtn": "Withdraw {{sym}}",
+    "extendTitle": "Extend Lock",
+    "extendBtn": "Extend +{{d}}d",
+    "transferTitle": "Transfer Beneficiary",
+    "transferBtn": "Transfer Lock"
   },
   "settings": {
     "kicker": "التفضيلات",
@@ -761,7 +776,12 @@
       "lpExtra": "LP من V2/Aerodrome وRaydium/Meteora/Orca وRhea وMinswap وchef BENQI.",
       "stakeCore": "الرهن الأصلي (ETH beacon وSOL وNEAR وHyperliquid…) وLST المدرجة (Lido وkHYPE وsAVAX وstNEAR وmSOL…).",
       "stakeExtra": "سلسلة P في Avalanche وطابور سحب Lido وفك sAVAX."
-    }
+    },
+    "theme": "Theme",
+    "themeHint": "Switch between Daylight Crisp, Obsidian Pro Dark, or follow system.",
+    "themeAuto": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark"
   },
   "about": {
     "kicker": "الشركة",

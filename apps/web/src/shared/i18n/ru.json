@@ -592,10 +592,25 @@
     "share": "Скачать карточку",
     "shareNote": "Рисуется в этом браузере.",
     "shareMark": "mint.ysk.hk · не аудировано",
-    "buy": "Купить"
+    "buy": "Купить",
+    "console": "Owner Console",
+    "mintBtn": "Mint",
+    "resumeBtn": "Resume",
+    "peerTitle": "LayerZero Peer (setPeer)",
+    "peerBtn": "Set Peer"
   },
   "lock": {
-    "missing": "Ссылка на эту блокировку неполная."
+    "missing": "Ссылка на эту блокировку неполная.",
+    "beneficiary": "Beneficiary",
+    "locker": "Locker",
+    "status": "Status",
+    "unlocked": "Unlocked",
+    "withdrawn": "Withdrawn",
+    "withdrawBtn": "Withdraw {{sym}}",
+    "extendTitle": "Extend Lock",
+    "extendBtn": "Extend +{{d}}d",
+    "transferTitle": "Transfer Beneficiary",
+    "transferBtn": "Transfer Lock"
   },
   "settings": {
     "kicker": "Параметры",
@@ -761,7 +776,12 @@
       "lpExtra": "LP V2/Aerodrome, Raydium/Meteora/Orca, Rhea, Minswap, chef LP BENQI.",
       "stakeCore": "Нативный стейкинг (ETH beacon, SOL, NEAR, Hyperliquid…) и перечисленные LST (Lido, kHYPE, sAVAX, stNEAR, mSOL…).",
       "stakeExtra": "P-Chain Avalanche, очередь вывода Lido, разблокировки sAVAX."
-    }
+    },
+    "theme": "Theme",
+    "themeHint": "Switch between Daylight Crisp, Obsidian Pro Dark, or follow system.",
+    "themeAuto": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark"
   },
   "about": {
     "kicker": "Компания",

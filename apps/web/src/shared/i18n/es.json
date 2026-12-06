@@ -592,10 +592,25 @@
     "share": "Descargar tarjeta",
     "shareNote": "Dibujada en este navegador.",
     "shareMark": "mint.ysk.hk · sin auditar",
-    "buy": "Comprar"
+    "buy": "Comprar",
+    "console": "Owner Console",
+    "mintBtn": "Mint",
+    "resumeBtn": "Resume",
+    "peerTitle": "LayerZero Peer (setPeer)",
+    "peerBtn": "Set Peer"
   },
   "lock": {
-    "missing": "Este enlace de bloqueo está incompleto."
+    "missing": "Este enlace de bloqueo está incompleto.",
+    "beneficiary": "Beneficiary",
+    "locker": "Locker",
+    "status": "Status",
+    "unlocked": "Unlocked",
+    "withdrawn": "Withdrawn",
+    "withdrawBtn": "Withdraw {{sym}}",
+    "extendTitle": "Extend Lock",
+    "extendBtn": "Extend +{{d}}d",
+    "transferTitle": "Transfer Beneficiary",
+    "transferBtn": "Transfer Lock"
   },
   "settings": {
     "kicker": "Preferencias",
@@ -761,7 +776,12 @@
       "lpExtra": "LP V2/Aerodrome, Raydium/Meteora/Orca, Rhea, Minswap, LP chef de BENQI.",
       "stakeCore": "Stake nativo (ETH beacon, SOL, NEAR, Hyperliquid…) y LSTs listados (Lido, kHYPE, sAVAX, stNEAR, mSOL…).",
       "stakeExtra": "P-Chain de Avalanche, cola de retiro de Lido, desbloqueos de sAVAX."
-    }
+    },
+    "theme": "Theme",
+    "themeHint": "Switch between Daylight Crisp, Obsidian Pro Dark, or follow system.",
+    "themeAuto": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark"
   },
   "about": {
     "kicker": "Empresa",

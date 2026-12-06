@@ -29,6 +29,7 @@ import { adaTokenMeta } from "../../lib/adaDex.ts";
 import { cachedMarketPairMeta, cachedMarketPairQuotes, nativePairVenues } from "../../lib/nativePairVenues.ts";
 import { SortHead, useSort } from "../../shared/ui/SortTable.tsx";
 import { Metric } from "../../shared/ui/Metric.tsx";
+import { SkeletonRows } from "../../shared/ui/Skeleton.tsx";
 import { marketsHref } from "./LpPage.tsx";
 import { stocksHref } from "../stocks/StocksPage.tsx";
 import { isTokenizedUsEquityPair } from "../../lib/usEquity.ts";
@@ -262,178 +263,217 @@ export function PairPage() {
     symbolB: metaB.symbol,
   });
 
+  const totalDepth = useMemo(
+    () => venues.reduce((sum, v) => sum + (venueDisplayDepth(v, base, quote, chainId) || 0), 0),
+    [venues, base, quote, chainId],
+  );
+  const bestPoolId = useMemo(() => {
+    let best = "";
+    let bestD = 0;
+    for (const v of venues) {
+      const d = venueDisplayDepth(v, base, quote, chainId);
+      if (d > bestD) {
+        bestD = d;
+        best = `${v.venue.id}-${v.pool}-${v.feeLabel}`;
+      }
+    }
+    return best;
+  }, [venues, base, quote, chainId]);
+
   return (
     <section className="workspace">
       <div className="workspace-head">
-        <div>
-          <p className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-text-muted">
-            <Link to={equityPair ? stocksHref() : marketsHref()}>{t(equityPair ? "nav.stocks" : "nav.lp")}</Link>
-            {" · "}
-            {chain?.short ?? chainId}
-          </p>
-          <h1>{title}</h1>
-          <p className="mt-1 text-[15px] text-text-sub">{t("lp.oracleNote")}</p>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
+          <span className="holding-ico-wrap" style={{ width: 44, height: 44 }}>
+            <img
+              src={metaA.icon}
+              alt=""
+              className="holding-ico"
+              style={{ width: 44, height: 44 }}
+              onError={(e) => {
+                const el = e.currentTarget;
+                if (el.dataset.fb) return;
+                el.dataset.fb = "1";
+                el.src = chain ? chainIcon(chain) : "/tokens/eth.png";
+              }}
+            />
+            <span className="holding-chain-tag">{chain?.short ?? chainId}</span>
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <p className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-text-muted">
+              <Link to={equityPair ? stocksHref() : marketsHref()}>{t(equityPair ? "nav.stocks" : "nav.lp")}</Link>
+              {" · "}
+              {chain?.name ?? chain?.short ?? chainId}
+            </p>
+            <h1>{title}</h1>
+            <p className="mt-1 text-[14px] text-text-sub">{t("lp.oracleNote")}</p>
+          </div>
         </div>
-        <div className="me-summary">
-          <b>{price == null ? "—" : fmtQuoteUsd(price)}</b>
-          <span>{t("lp.oracle", { n: venues.length })}</span>
+        <div className="lend-stats">
+          <div className="lend-stat">
+            <b className="num">{price == null ? "—" : fmtQuoteUsd(price)}</b>
+            <span>{t("lp.oracle", { n: venues.length })}</span>
+          </div>
+          <div className="lend-stat">
+            <b className="num">{totalDepth > 0 ? fmtDepthUsd(totalDepth) : "—"}</b>
+            <span>{t("lp.depth")}</span>
+          </div>
         </div>
       </div>
+
       <div className="workspace-scroll">
         <div className="me-desk">
-          <section className="me-card">
-            <div className="me-card-head">
-              <b>{t("lp.venues")}</b>
-              <span className="me-count">{loading ? "…" : venues.length}</span>
-            </div>
-            {loading ? (
-              <p className="me-card-empty">{t("lp.loading")}</p>
-            ) : venues.length === 0 ? (
-              <p className="me-card-empty">{t("lp.noVenues")}</p>
-            ) : (
-              <div className="me-list">
-                <div className="me-cols me-cols-5 me-cols-pool">
-                  <SortHead id="name" label={t("lp.protocol")} active={venueSort.key === "name"} dir={venueSort.dir} onToggle={venueSort.toggle} align="left" />
-                  <SortHead id="quote" label={t("me.quote")} active={venueSort.key === "quote"} dir={venueSort.dir} onToggle={venueSort.toggle} />
-                  <SortHead id="amount" label={metaA.symbol} active={venueSort.key === "amount"} dir={venueSort.dir} onToggle={venueSort.toggle} />
-                  <SortHead id="depth" label={t("lp.depth")} active={venueSort.key === "depth"} dir={venueSort.dir} onToggle={venueSort.toggle} />
-                  <span />
+          <div className="pair-terminal">
+            <div className="pair-main-col">
+              <section className="me-card">
+                <PairTradeChart ohlcv={ohlcv.candles} rows={swaps.rows} waiting={ohlcv.loading} />
+                <div className="me-card-head">
+                  <b>{t("lp.trades")}</b>
+                  <span className="me-count">{swaps.loading ? "…" : tableRows.length}</span>
                 </div>
-                {venueSort.sorted.map((v) => {
-                  const explore = venueHref(v.pool);
-                  const dex = dexAppHref({
-                    name: v.venue.name,
-                    protocolId: v.venue.id,
-                    chainId,
-                    pool: v.pool,
-                    tokenA: base,
-                    tokenB: quote,
-                    kind: v.venue.kind,
-                  });
-                  return (
-                    <div key={`${v.venue.id}-${v.pool}-${v.feeLabel}`} className="me-token me-token-5 me-token-pool">
-                      <span className="holding-ico-wrap">
-                        <img
-                          src={metaA.icon}
-                          alt=""
-                          className="holding-ico"
-                          onError={(e) => {
-                            const el = e.currentTarget;
-                            if (el.dataset.fb) return;
-                            el.dataset.fb = "1";
-                            el.src = chain ? chainIcon(chain) : "/tokens/sol.png";
-                          }}
-                        />
-                      </span>
-                      <div className="holding-meta">
-                        <b>{v.venue.name}</b>
-                        <span>
-                          {metaA.symbol}/{metaB.symbol}
-                          {v.feeLabel ? ` · ${t("lp.fee")} ${v.feeLabel}` : ""}
-                        </span>
-                        <span className="num">{short(v.pool)}</span>
-                      </div>
-                      <Metric className="num me-price" label={t("me.quote")}>
-                        {fmtQuoteUsd(pairPriceUsd(v.priceAinB, base, quote, chainId))}
-                      </Metric>
-                      <Metric className="num holding-amt" label={metaA.symbol}>
-                        {v.reserveA > 0 ? fmtReserveAmt(v.reserveA) : "—"}
-                      </Metric>
-                      <Metric className="num me-value" label={t("lp.depth")}>
-                        {venueDisplayDepth(v, base, quote, chainId) > 0 ? fmtDepthUsd(venueDisplayDepth(v, base, quote, chainId)) : "—"}
-                      </Metric>
-                      <span className="me-pool-acts">
-                        {explore ? (
-                          <a className="me-pool-btn me-pool-btn-explore" href={explore} target="_blank" rel="noreferrer">
-                            {t("lp.explorerBtn")}
-                          </a>
-                        ) : null}
-                        {dex ? (
-                          <a className="me-pool-btn me-pool-btn-dex" href={dex} target="_blank" rel="noreferrer">
-                            {t("lp.dexBtn")}
-                          </a>
-                        ) : null}
-                      </span>
+                {swaps.loading || loading ? (
+                  <SkeletonRows count={6} />
+                ) : swaps.rows.length === 0 ? (
+                  <p className="me-card-empty">{swaps.rpcError ? t("lp.tradesRpc") : tape ? t("lp.noTrades") : t("lp.noOnchainTrades")}</p>
+                ) : (
+                  <div className="me-list">
+                    <div className="me-cols me-cols-5">
+                      <SortHead id="time" label={t("lp.tradeHead")} active={tradeSort.key === "time"} dir={tradeSort.dir} onToggle={tradeSort.toggle} align="left" />
+                      <SortHead id="a" label={metaA.symbol} active={tradeSort.key === "a"} dir={tradeSort.dir} onToggle={tradeSort.toggle} />
+                      <SortHead id="b" label={metaB.symbol} active={tradeSort.key === "b"} dir={tradeSort.dir} onToggle={tradeSort.toggle} />
+                      <SortHead id="price" label={t("lp.price")} active={tradeSort.key === "price"} dir={tradeSort.dir} onToggle={tradeSort.toggle} />
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          <section className="me-card">
-            <PairTradeChart ohlcv={ohlcv.candles} rows={swaps.rows} waiting={ohlcv.loading} />
-            <div className="me-card-head">
-              <b>{t("lp.trades")}</b>
-              <span className="me-count">{swaps.loading ? "…" : tableRows.length}</span>
-            </div>
-            {swaps.loading || loading ? (
-              <p className="me-card-empty">{t("lp.loading")}</p>
-            ) : swaps.rows.length === 0 ? (
-              <p className="me-card-empty">{swaps.rpcError ? t("lp.tradesRpc") : tape ? t("lp.noTrades") : t("lp.noOnchainTrades")}</p>
-            ) : (
-              <div className="me-list">
-                <div className="me-cols me-cols-5">
-                  <SortHead id="time" label={t("lp.tradeHead")} active={tradeSort.key === "time"} dir={tradeSort.dir} onToggle={tradeSort.toggle} align="left" />
-                  <SortHead id="a" label={metaA.symbol} active={tradeSort.key === "a"} dir={tradeSort.dir} onToggle={tradeSort.toggle} />
-                  <SortHead id="b" label={metaB.symbol} active={tradeSort.key === "b"} dir={tradeSort.dir} onToggle={tradeSort.toggle} />
-                  <SortHead id="price" label={t("lp.price")} active={tradeSort.key === "price"} dir={tradeSort.dir} onToggle={tradeSort.toggle} />
-                </div>
-                {tradeSort.sorted.map((s) => {
-                  const href = s.tx && chain?.explorer ? `${chain.explorer}/tx/${s.tx}` : undefined;
-                  const when = fmtTradeTime(s.ts, t);
-                  const inner = (
-                    <>
-                      <span className="holding-ico-wrap">
-                        <span
-                          className={`holding-ico me-oft-mark ${s.side === "buy" ? "me-trade-buy" : "me-trade-sell"}`}
-                          title={s.side === "buy" ? t("lp.tradeBuy") : t("lp.tradeSell")}
-                        >
-                          {s.side === "buy" ? t("lp.tradeBuyMark") : t("lp.tradeSellMark")}
-                        </span>
-                      </span>
-                      <div className="holding-meta">
-                        <b>{s.venueName || s.venue}</b>
-                        {s.feeLabel ? (
-                          <span className="me-fee">
-                            {t("lp.fee")} {s.feeLabel}
+                    {tradeSort.sorted.map((s) => {
+                      const href = s.tx && chain?.explorer ? `${chain.explorer}/tx/${s.tx}` : undefined;
+                      const when = fmtTradeTime(s.ts, t);
+                      const inner = (
+                        <>
+                          <span className="holding-ico-wrap">
+                            <span
+                              className={`holding-ico me-oft-mark ${s.side === "buy" ? "me-trade-buy" : "me-trade-sell"}`}
+                              title={s.side === "buy" ? t("lp.tradeBuy") : t("lp.tradeSell")}
+                            >
+                              {s.side === "buy" ? t("lp.tradeBuyMark") : t("lp.tradeSellMark")}
+                            </span>
                           </span>
-                        ) : null}
-                        <span
-                          className="num"
-                          title={s.ts ? `${new Date(s.ts * 1000).toISOString().replace("T", " ").slice(0, 19)} UTC` : undefined}
-                        >
-                          {when}
-                          {when ? " · " : ""}#{s.block.toString()}
-                          {s.tx ? ` · ${short(s.tx)}` : ""}
-                        </span>
-                      </div>
-                      <Metric className="num me-price" label={metaA.symbol}>
-                        {fmtCompact(s.amountA)}
-                      </Metric>
-                      <Metric className="num holding-amt" label={metaB.symbol}>
-                        {fmtCompact(s.amountB)}
-                      </Metric>
-                      <Metric className="num me-value" label={t("lp.price")}>
-                        {s.price == null ? "—" : fmtCompact(s.price)}
-                      </Metric>
-                    </>
-                  );
-                  return href ? (
-                    <a key={s.id} href={href} target="_blank" rel="noreferrer" className="me-token me-token-5">
-                      {inner}
-                    </a>
-                  ) : (
-                    <div key={s.id} className="me-token me-token-5">
-                      {inner}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+                          <div className="holding-meta">
+                            <b>{s.venueName || s.venue}</b>
+                            {s.feeLabel ? (
+                              <span className="me-fee">
+                                {t("lp.fee")} {s.feeLabel}
+                              </span>
+                            ) : null}
+                            <span
+                              className="num"
+                              title={s.ts ? `${new Date(s.ts * 1000).toISOString().replace("T", " ").slice(0, 19)} UTC` : undefined}
+                            >
+                              {when}
+                              {when ? " · " : ""}#{s.block.toString()}
+                              {s.tx ? ` · ${short(s.tx)}` : ""}
+                            </span>
+                          </div>
+                          <Metric className="num me-price" label={metaA.symbol}>
+                            {fmtCompact(s.amountA)}
+                          </Metric>
+                          <Metric className="num holding-amt" label={metaB.symbol}>
+                            {fmtCompact(s.amountB)}
+                          </Metric>
+                          <Metric className="num me-value" label={t("lp.price")}>
+                            {s.price == null ? "—" : fmtCompact(s.price)}
+                          </Metric>
+                        </>
+                      );
+                      return href ? (
+                        <a key={s.id} href={href} target="_blank" rel="noreferrer" className="me-token me-token-5">
+                          {inner}
+                        </a>
+                      ) : (
+                        <div key={s.id} className="me-token me-token-5">
+                          {inner}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </div>
 
-          {address ? <p className="field-note">{t("lp.myLpHint")}</p> : <p className="field-note">{t("lp.connectForLp")}</p>}
+            <div className="pair-side-col">
+              <section className="me-card">
+                <div className="me-card-head">
+                  <b>{t("lp.venues")}</b>
+                  <span className="me-count">{loading ? "…" : venues.length}</span>
+                </div>
+                {loading ? (
+                  <SkeletonRows count={4} />
+                ) : venues.length === 0 ? (
+                  <p className="me-card-empty">{t("lp.noVenues")}</p>
+                ) : (
+                  <div className="me-list">
+                    <div className="me-cols" style={{ paddingLeft: 16 }}>
+                      <SortHead id="name" label={t("lp.protocol")} active={venueSort.key === "name"} dir={venueSort.dir} onToggle={venueSort.toggle} align="left" />
+                      <SortHead id="quote" label={t("me.quote")} active={venueSort.key === "quote"} dir={venueSort.dir} onToggle={venueSort.toggle} />
+                      <SortHead id="depth" label={t("lp.depth")} active={venueSort.key === "depth"} dir={venueSort.dir} onToggle={venueSort.toggle} />
+                    </div>
+                    {venueSort.sorted.map((v) => {
+                      const explore = venueHref(v.pool);
+                      const dex = dexAppHref({
+                        name: v.venue.name,
+                        protocolId: v.venue.id,
+                        chainId,
+                        pool: v.pool,
+                        tokenA: base,
+                        tokenB: quote,
+                        kind: v.venue.kind,
+                      });
+                      const rowId = `${v.venue.id}-${v.pool}-${v.feeLabel}`;
+                      const isBest = venues.length > 1 && rowId === bestPoolId;
+                      const d = venueDisplayDepth(v, base, quote, chainId);
+                      return (
+                        <div key={rowId} className="me-token" style={{ gridTemplateColumns: "minmax(0, 1fr) auto", gap: 10 }}>
+                          <div className="holding-meta">
+                            <b>
+                              {v.venue.name}
+                              {isBest ? <span className="pair-best-badge">BEST</span> : null}
+                            </b>
+                            <span>
+                              {metaA.symbol}/{metaB.symbol}
+                              {v.feeLabel ? ` · ${v.feeLabel}` : ""}
+                              {v.reserveA > 0 ? ` · ${fmtReserveAmt(v.reserveA)} ${metaA.symbol}` : ""}
+                            </span>
+                            <span className="num">{short(v.pool)}</span>
+                          </div>
+                          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
+                            <div style={{ textAlign: "right" }}>
+                              <b className="num" style={{ display: "block", fontSize: 14 }}>
+                                {fmtQuoteUsd(pairPriceUsd(v.priceAinB, base, quote, chainId))}
+                              </b>
+                              <span className="num" style={{ fontSize: 12, color: "var(--text-sub)" }}>
+                                {d > 0 ? fmtDepthUsd(d) : "—"}
+                              </span>
+                            </div>
+                            <span className="me-pool-acts">
+                              {explore ? (
+                                <a className="me-pool-btn me-pool-btn-explore" style={{ height: 28, minWidth: 60, padding: "0 10px" }} href={explore} target="_blank" rel="noreferrer">
+                                  {t("lp.explorerBtn")}
+                                </a>
+                              ) : null}
+                              {dex ? (
+                                <a className="me-pool-btn me-pool-btn-dex" style={{ height: 28, minWidth: 64, padding: "0 12px" }} href={dex} target="_blank" rel="noreferrer">
+                                  {t("lp.dexBtn")} ↗
+                                </a>
+                              ) : null}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+              {address ? <p className="field-note">{t("lp.myLpHint")}</p> : <p className="field-note">{t("lp.connectForLp")}</p>}
+            </div>
+          </div>
         </div>
       </div>
     </section>

@@ -1,9 +1,10 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WagmiProvider, useAccount } from "wagmi";
-import { RainbowKitProvider, lightTheme } from "@rainbow-me/rainbowkit";
+import { RainbowKitProvider, darkTheme, lightTheme } from "@rainbow-me/rainbowkit";
 import "@rainbow-me/rainbowkit/styles.css";
 import { cacheDropAccountRam, cacheInvalidateAccount, cacheReady } from "../lib/defi/cache.ts";
+import { useResolvedTheme } from "../lib/userSettings.ts";
 import { wagmiConfig } from "../lib/wagmi.ts";
 
 const queryClient = new QueryClient({
@@ -16,7 +17,13 @@ const queryClient = new QueryClient({
   },
 });
 
-const rkTheme = lightTheme({
+const rkLight = lightTheme({
+  accentColor: "#2563eb",
+  accentColorForeground: "#ffffff",
+  borderRadius: "medium",
+});
+
+const rkDark = darkTheme({
   accentColor: "#3b82f6",
   accentColorForeground: "#ffffff",
   borderRadius: "medium",
@@ -41,10 +48,11 @@ function CacheAccountGate({ children }: { children: ReactNode }) {
 }
 
 export function WalletProviders({ children }: { children: ReactNode }) {
+  const resolved = useResolvedTheme();
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider theme={rkTheme}>
+        <RainbowKitProvider theme={resolved === "dark" ? rkDark : rkLight}>
           <CacheAccountGate>{children}</CacheAccountGate>
         </RainbowKitProvider>
       </QueryClientProvider>

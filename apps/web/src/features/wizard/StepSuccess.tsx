@@ -1,18 +1,19 @@
 import { useTranslation } from "react-i18next";
+import { formatUnits, zeroAddress } from "viem";
 import { useReadContract } from "wagmi";
-import { CHAINS, liquidityLockerAbi, yskOftAbi, launchContracts } from "@ysk-mint/sdk";
+import { CHAINS, launchContracts, liquidityLockerAbi, yskOftAbi } from "@ysk-mint/sdk";
 import { LocaleLink as Link } from "../../app/LocaleLink.tsx";
 import { useWizard } from "./store.ts";
+import { resolvedContracts } from "../../lib/launchStack.ts";
 import { homeEvm } from "../../lib/launchTargets.ts";
 import { shortAddr } from "../../lib/lendFormat.ts";
-
-const ZERO = "0x0000000000000000000000000000000000000000";
+import { ShareCard } from "../token/ShareCard.tsx";
 
 export function StepSuccess() {
   const { t } = useTranslation();
   const w = useWizard();
   const home = homeEvm(w.chains);
-  const contracts = home ? launchContracts(home.key) : undefined;
+  const contracts = home ? resolvedContracts(home) : undefined;
   const chainId = home?.chainId;
   const token = (home ? w.perChain[home.key]?.token : undefined) ?? w.tokenAddress;
   const lockId = w.lockId ? BigInt(w.lockId) : undefined;
@@ -23,7 +24,7 @@ export function StepSuccess() {
   });
   const usedMockLp = deployed.some((row) => {
     const cfg = launchContracts(row.chain.key);
-    return row.chain.testnet && (!cfg || cfg.v2Router === ZERO);
+    return row.chain.testnet && (!cfg || cfg.v2Router === zeroAddress);
   });
 
   const name = useReadContract({
@@ -41,13 +42,22 @@ export function StepSuccess() {
     query: { enabled: Boolean(token && chainId) },
   });
   const lock = useReadContract({
-    address: contracts?.locker,
+    address: contracts?.locker && contracts.locker !== zeroAddress ? contracts.locker : undefined,
     abi: liquidityLockerAbi,
     functionName: "getLock",
     args: lockId !== undefined ? [lockId] : undefined,
     chainId,
-    query: { enabled: Boolean(contracts?.locker && chainId) && lockId !== undefined },
+    query: { enabled: Boolean(contracts?.locker && contracts.locker !== zeroAddress && chainId) && lockId !== undefined },
   });
+
+  const formattedSupply =
+    supply.data !== undefined
+      ? Number(formatUnits(supply.data, w.decimals)).toLocaleString(undefined, { maximumFractionDigits: 4 })
+      : w.totalSupply || "…";
+  const formattedLock =
+    lock.data !== undefined
+      ? Number(formatUnits(lock.data.amount, 18)).toLocaleString(undefined, { maximumFractionDigits: 4 })
+      : "—";
 
   return (
     <>
@@ -60,9 +70,9 @@ export function StepSuccess() {
           </p>
         </div>
       </div>
-      <div className="lend-stats" style={{ padding: "12px 16px 0" }}>
+      <div className="lend-stats" style={{ padding: "12px 16px 12px" }}>
         <div className="lend-stat">
-          <b>{name.data ?? "…"}</b>
+          <b>{name.data ?? (w.name || "…")}</b>
           <span>{t("wizard.success.token")}</span>
         </div>
         <div className="lend-stat">
@@ -70,11 +80,11 @@ export function StepSuccess() {
           <span>{home?.short ?? "EVM"}</span>
         </div>
         <div className="lend-stat">
-          <b className="num">{supply.data?.toString() ?? "…"}</b>
+          <b className="num">{formattedSupply}</b>
           <span>{t("wizard.basics.supply")}</span>
         </div>
         <div className="lend-stat">
-          <b className="num">{lock.data ? lock.data.amount.toString() : "—"}</b>
+          <b className="num">{formattedLock}</b>
           <span>{t("wizard.success.lock")}</span>
         </div>
       </div>
@@ -88,21 +98,42 @@ export function StepSuccess() {
                   <b>{row.chain.name}</b>
                   <span className="num">{shortAddr(row.token)}</span>
                 </span>
-                {ex ? (
-                  <a className="me-pool-btn me-pool-btn-explore" href={`${ex}/token/${row.token}`} target="_blank" rel="noreferrer">
-                    {t("transfer.explorer")}
-                  </a>
-                ) : null}
+                <div style={{ display: "flex", gap: 8 }}>
+                  <Link className="me-pool-btn me-pool-btn-explore" to={`/token/${row.chain.chainId}/${row.token}`}>
+                    {t("wizard.openToken")}
+                  </Link>
+                  {ex ? (
+                    <a className="me-pool-btn me-pool-btn-explore" href={`${ex}/token/${row.token}`} target="_blank" rel="noreferrer">
+                      {t("transfer.explorer")}
+                    </a>
+                  ) : null}
+                </div>
               </div>
             );
           })}
         </div>
       ) : null}
       {usedMockLp ? <p className="set-note set-note-pad">{t("wizard.execute.mockLp")}</p> : null}
+      {token ? (
+        <div style={{ padding: "12px 16px 0" }}>
+          <ShareCard
+            name={String(name.data ?? w.name)}
+            symbol={w.symbol}
+            chainName={home?.name}
+            supply={formattedSupply}
+            address={token}
+          />
+        </div>
+      ) : null}
       <div className="xfer-acts">
         {token && chainId ? (
           <Link className="me-pool-btn me-pool-btn-explore" to={`/token/${chainId}/${token}`}>
             {t("wizard.openToken")}
+          </Link>
+        ) : null}
+        {w.lockId && chainId ? (
+          <Link className="me-pool-btn me-pool-btn-explore" to={`/locks/${chainId}/${w.lockId}`}>
+            {t("lp.cols.lock")} #{w.lockId}
           </Link>
         ) : null}
         {token && explore ? (

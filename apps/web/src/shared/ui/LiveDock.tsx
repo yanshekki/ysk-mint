@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { CHAINS } from "@ysk-mint/config";
 import { chainIcon } from "../../lib/chainIcon.ts";
@@ -52,15 +52,8 @@ export function LiveDock() {
   const jobs = useLiveStatus((s) => s.jobs);
   const waveDone = useLiveStatus((s) => s.waveDone);
   const links = useSyncExternalStore(subscribeOutbound, getOutboundSnapshot, getOutboundSnapshot);
-  const [collapsed, setCollapsed] = useState(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 1024px)");
-    const sync = () => setCollapsed(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
+  // Default to compact unobtrusive pill; expand on click for full RPC telemetry
+  const [expanded, setExpanded] = useState(false);
 
   const { running, queued, failed } = useMemo(() => {
     const running: LiveJob[] = [];
@@ -84,11 +77,32 @@ export function LiveDock() {
 
   if (!dockOn || !jobs.length) return null;
 
+  if (!expanded) {
+    return (
+      <div className="live-pill" aria-live="polite">
+        <button
+          type="button"
+          className="live-pill-btn"
+          onClick={() => setExpanded(true)}
+          aria-expanded={false}
+          aria-label={t("live.title")}
+        >
+          {active > 0 ? <i className="live-spin" /> : <span className="wallet-dot wallet-dot-on" />}
+          <span>{t("live.title")}</span>
+          <span className="num" style={{ color: "var(--text-sub)" }}>
+            {t("live.count", { done: waveDone, total })}
+          </span>
+          {failed.length > 0 ? <span style={{ color: "var(--trade-sell)" }}>· {failed.length} !</span> : null}
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <aside className={`live-dock${collapsed ? " live-dock-collapsed" : ""}`} aria-live="polite" aria-label={t("live.title")}>
-      <button type="button" className="live-dock-head" onClick={() => setCollapsed((v) => !v)} aria-expanded={!collapsed}>
+    <aside className="live-dock" aria-live="polite" aria-label={t("live.title")}>
+      <button type="button" className="live-dock-head" onClick={() => setExpanded(false)} aria-expanded={true}>
         <p className="live-dock-title">{t("live.title")}</p>
-        <p className="live-dock-count">{t("live.count", { done: waveDone, total })}</p>
+        <p className="live-dock-count">{t("live.count", { done: waveDone, total })} · ✕</p>
       </button>
       <div
         className="live-dock-bar"

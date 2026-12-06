@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { keccak256, parseEther, parseUnits, stringToBytes, zeroAddress } from "viem";
+import { isAddress, keccak256, parseEther, parseUnits, stringToBytes, zeroAddress, type Address } from "viem";
 import { useAccount, useConfig, useSwitchChain } from "wagmi";
 import { getPublicClient, getWalletClient } from "wagmi/actions";
 import {
   ErrorCode,
   LaunchStep,
+  OwnershipAction,
   decodeLaunchError,
   isConfigured,
   liquidityManagerAbi,
@@ -27,14 +28,16 @@ import { sdkLocale } from "../../lib/locale.ts";
 import { useWizard } from "./store.ts";
 import { chainIcon } from "../../lib/chainIcon.ts";
 import { canWalletDeploy, ensureStack, needsMockRouter, resolvedContracts } from "../../lib/launchStack.ts";
+import { shortAddr } from "../../lib/lendFormat.ts";
 import {
-  ISSUANCE_GROUP_TITLE,
   blockedEvm,
   deployableEvm,
   homeEvm,
   issuanceGroups,
   selectedEvm,
 } from "../../lib/launchTargets.ts";
+
+const ZERO_PEER = `0x${"00".repeat(32)}` as const;
 
 export function StepExecute() {
   const { t, i18n } = useTranslation();
@@ -44,6 +47,7 @@ export function StepExecute() {
   const config = useConfig();
   const { switchChainAsync } = useSwitchChain();
   const [busy, setBusy] = useState<string | null>(null);
+  const [activeKey, setActiveKey] = useState<number | null>(null);
   const [errors, setErrors] = useState<LaunchError[]>([]);
 
   const selected = new Set(w.chains);
@@ -63,6 +67,7 @@ export function StepExecute() {
   const useMockLp = toDeploy.some((c) => needsMockRouter(c));
 
   function evmStatus(c: ChainDefinition) {
+    if (w.perChain[c.key]?.token) return `✓ ${shortAddr(w.perChain[c.key]!.token!)}`;
     if (isConfigured(resolvedContracts(c))) return t("wizard.execute.ready");
     if (canWalletDeploy(c)) return t("wizard.execute.willDeploy");
     return t("wizard.execute.mainnetZero");
@@ -101,14 +106,16 @@ export function StepExecute() {
     setErrors([]);
     const stamp = Date.now();
     const perChain: Record<number, { token?: `0x${string}`; tx?: `0x${string}` }> = { ...w.perChain };
-    let lastCreate: `0x${string}` | undefined;
-    let lastLp: `0x${string}` | undefined;
-    let lockId: string | undefined;
-    let homeToken: `0x${string}` | undefined;
+    let lastCreate: `0x${string}` | undefined = w.createTx;
+    let lastLp: `0x${string}` | undefined = w.lpTx;
+    let lockId: string | undefined = w.lockId;
+    let lpTokenAddr: `0x${string}` | undefined = w.lpToken;
+    let homeToken: `0x${string}` | undefined = w.tokenAddress;
     const ordered = [home, ...evmTargets.filter((c) => c.key !== home.key)];
 
     try {
       for (const chain of ordered) {
+        setActiveKey(chain.key);
         await switchChainAsync({ chainId: chain.chainId });
         const publicClient = getPublicClient(config, { chainId: chain.chainId });
         const wallet = await getWalletClient(config, { chainId: chain.chainId });
@@ -116,21 +123,78 @@ export function StepExecute() {
         if (canWalletDeploy(chain) && !isConfigured(resolvedContracts(chain))) setBusy("deploying");
         const contracts = await ensureStack({ chain, publicClient, wallet, account: address });
         const isHome = chain.key === home.key;
-        const created = await deployOFT({
-          chain,
-          contracts,
-          amount: isHome ? supply : 0n,
-          stamp,
-        });
-        perChain[chain.key] = { token: created.token, tx: created.createHash };
-        lastCreate = created.createHash;
-        if (isHome) {
-          homeToken = created.token;
-          const lp = await lockLp({ chain, contracts, token: created.token, tokenLp, nativeLp });
-          lastLp = lp.lpHash;
-          lockId = lp.lockId;
+
+        // Resumable checkpoint: check if token already deployed on this chain in current draft
+        let currentToken = perChain[chain.key]?.token;
+        if (currentToken) {
+          const existingCode = await publicClient.getCode({ address: currentToken }).catch(() => undefined);
+          if (!existingCode || existingCode === "0x") currentToken = undefined;
         }
-        w.set({ perChain, createTx: lastCreate, tokenAddress: homeToken, lpTx: lastLp, lockId });
+
+        if (!currentToken) {
+          const created = await deployOFT({
+            chain,
+            contracts,
+            amount: isHome ? supply : 0n,
+            stamp,
+          });
+          currentToken = created.token;
+          perChain[chain.key] = { token: created.token, tx: created.createHash };
+          lastCreate = created.createHash;
+        }
+
+        if (isHome) {
+          homeToken = currentToken;
+          if (!lastLp) {
+            const lp = await lockLp({ chain, contracts, token: currentToken, tokenLp, nativeLp });
+            lastLp = lp.lpHash;
+            lockId = lp.lockId;
+            lpTokenAddr = lp.lpToken;
+          }
+          // Configure initial Tax & Limits AFTER LP is seeded so LP provisioning never hits limits
+          if (w.moduleTax && w.taxBps > 0) {
+            if (lpTokenAddr && lpTokenAddr !== zeroAddress) {
+              await publicClient
+                .simulateContract({
+                  account: address,
+                  address: currentToken,
+                  abi: yskOftAbi,
+                  functionName: "setDexPair",
+                  args: [lpTokenAddr, true],
+                })
+                .then(async () => {
+                  const h = await wallet.writeContract({
+                    address: currentToken!,
+                    abi: yskOftAbi,
+                    functionName: "setDexPair",
+                    args: [lpTokenAddr!, true],
+                  });
+                  await publicClient.waitForTransactionReceipt({ hash: h });
+                })
+                .catch(() => undefined);
+            }
+            const halfBps = Math.floor(w.taxBps);
+            const h = await wallet.writeContract({
+              address: currentToken,
+              abi: yskOftAbi,
+              functionName: "setTax",
+              args: [halfBps, halfBps, address],
+            });
+            await publicClient.waitForTransactionReceipt({ hash: h });
+          }
+          if (w.moduleMaxTx && w.maxWalletBps > 0) {
+            const maxWal = (supply * BigInt(w.maxWalletBps)) / 10_000n;
+            const maxTx = maxWal / 2n > 0n ? maxWal / 2n : maxWal;
+            const h = await wallet.writeContract({
+              address: currentToken,
+              abi: yskOftAbi,
+              functionName: "setLimits",
+              args: [maxTx, maxWal],
+            });
+            await publicClient.waitForTransactionReceipt({ hash: h });
+          }
+        }
+        w.set({ perChain, createTx: lastCreate, tokenAddress: homeToken, lpTx: lastLp, lockId, lpToken: lpTokenAddr });
       }
 
       const deployed = Object.entries(perChain)
@@ -140,11 +204,23 @@ export function StepExecute() {
       for (const call of peerCalls) {
         const chain = CHAINS[call.fromChainKey as keyof typeof CHAINS];
         if (!chain?.evm) continue;
+        setActiveKey(chain.key);
         setBusy("sending");
         await switchChainAsync({ chainId: chain.chainId });
         const publicClient = getPublicClient(config, { chainId: chain.chainId });
         const wallet = await getWalletClient(config, { chainId: chain.chainId });
         if (!publicClient || !wallet) continue;
+        // Skip if peer was already set in a previous attempt
+        const existingPeer = await publicClient
+          .readContract({
+            address: call.from,
+            abi: yskOftAbi,
+            functionName: "peers",
+            args: [call.dstEid],
+          })
+          .catch(() => ZERO_PEER);
+        if (existingPeer && existingPeer !== ZERO_PEER) continue;
+
         await publicClient.simulateContract({
           account: address,
           address: call.from,
@@ -160,7 +236,55 @@ export function StepExecute() {
         });
         await publicClient.waitForTransactionReceipt({ hash: peerHash });
       }
-      w.set({ step: LaunchStep.Success, perChain, createTx: lastCreate, tokenAddress: homeToken, lpTx: lastLp, lockId });
+
+      // Optional final Ownership Action on Home chain (if contract supports v2 ownership methods)
+      if (homeToken && w.ownershipAction !== OwnershipAction.Keep) {
+        await switchChainAsync({ chainId: home.chainId });
+        const publicClient = getPublicClient(config, { chainId: home.chainId });
+        const wallet = await getWalletClient(config, { chainId: home.chainId });
+        if (publicClient && wallet) {
+          if (w.ownershipAction === OwnershipAction.Renounce) {
+            await publicClient
+              .simulateContract({
+                account: address,
+                address: homeToken,
+                abi: yskOftAbi,
+                functionName: "renounceOwnership",
+              })
+              .then(async () => {
+                const h = await wallet.writeContract({
+                  address: homeToken!,
+                  abi: yskOftAbi,
+                  functionName: "renounceOwnership",
+                });
+                await publicClient.waitForTransactionReceipt({ hash: h });
+              })
+              .catch(() => undefined);
+          } else if (isAddress(w.ownershipTarget.trim(), { strict: false })) {
+            const target = w.ownershipTarget.trim() as Address;
+            await publicClient
+              .simulateContract({
+                account: address,
+                address: homeToken,
+                abi: yskOftAbi,
+                functionName: "transferOwnership",
+                args: [target],
+              })
+              .then(async () => {
+                const h = await wallet.writeContract({
+                  address: homeToken!,
+                  abi: yskOftAbi,
+                  functionName: "transferOwnership",
+                  args: [target],
+                });
+                await publicClient.waitForTransactionReceipt({ hash: h });
+              })
+              .catch(() => undefined);
+          }
+        }
+      }
+
+      w.set({ step: LaunchStep.Success, perChain, createTx: lastCreate, tokenAddress: homeToken, lpTx: lastLp, lockId, lpToken: lpTokenAddr });
     } catch (e) {
       const err = e as { data?: `0x${string}`; cause?: { data?: `0x${string}` }; shortMessage?: string; message?: string };
       const data = err.data ?? err.cause?.data;
@@ -172,6 +296,7 @@ export function StepExecute() {
       }
     } finally {
       setBusy(null);
+      setActiveKey(null);
     }
   }
 
@@ -277,7 +402,8 @@ export function StepExecute() {
     const lpReceipt = await publicClient.waitForTransactionReceipt({ hash: lpHash });
     const launched = lpReceipt.logs.find((l) => l.address.toLowerCase() === contracts.manager.toLowerCase());
     const lockId = launched?.data ? BigInt(launched.data.slice(0, 66)).toString() : undefined;
-    return { lpHash, lockId };
+    const lpToken = launched?.topics[2] ? (`0x${launched.topics[2].slice(26)}` as `0x${string}`) : undefined;
+    return { lpHash, lockId, lpToken };
   }
 
   return (
@@ -288,26 +414,31 @@ export function StepExecute() {
         </p>
       </header>
 
-      {groups.map((g) => (
-        <section key={g.vm} className="chain-group">
-          <p className="chain-group-title">{t(ISSUANCE_GROUP_TITLE[g.vm] ?? "wizard.chains.groupEvm")}</p>
-          <div className="chain-row">
-            {[...g.main, ...g.test].map((c) => (
-              <article key={c.key} className="oft-chain">
-                <img src={chainIcon(c)} alt="" width={32} height={32} />
-                <div>
-                  <b>{c.name}</b>
-                  <span>
-                    {c.evm
-                      ? `${home && c.key === home.key ? t("wizard.execute.homeTag") : t("wizard.execute.spokeTag")} · ${evmStatus(c)}`
-                      : t("wizard.execute.nativeSkip")}
-                  </span>
+      <div className="tx-stepper">
+        {groups.flatMap((g) =>
+          [...g.main, ...g.test].map((c, i) => {
+            const done = Boolean(w.perChain[c.key]?.token);
+            const active = activeKey === c.key;
+            return (
+              <div key={c.key} className={`tx-step-row ${done ? "is-done" : active ? "is-active" : ""}`}>
+                <span className="tx-step-num">{done ? "✓" : i + 1}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                  <img src={chainIcon(c)} alt="" width={28} height={28} style={{ borderRadius: 8 }} />
+                  <div style={{ minWidth: 0 }}>
+                    <b style={{ display: "block", fontSize: 14 }}>{c.name}</b>
+                    <span className="num" style={{ fontSize: 12, color: "var(--text-sub)" }}>
+                      {c.evm
+                        ? `${home && c.key === home.key ? t("wizard.execute.homeTag") : t("wizard.execute.spokeTag")} · ${evmStatus(c)}`
+                        : t("wizard.execute.nativeSkip")}
+                    </span>
+                  </div>
                 </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      ))}
+                {active && busy ? <i className="live-spin" /> : null}
+              </div>
+            );
+          }),
+        )}
+      </div>
 
       <section className="chain-group">
         <p className="chain-group-title">{t("wizard.review.notes")}</p>
@@ -343,12 +474,12 @@ export function StepExecute() {
         <div className="xfer-acts">
           {w.createTx ? (
             <a className="me-pool-btn me-pool-btn-explore" href={`${home.explorer.replace(/\/$/, "")}/tx/${w.createTx}`} target="_blank" rel="noreferrer">
-              {t("transfer.explorer")} {w.createTx.slice(0, 6)}…{w.createTx.slice(-4)}
+              {t("transfer.explorer")} {shortAddr(w.createTx)}
             </a>
           ) : null}
           {w.lpTx ? (
             <a className="me-pool-btn me-pool-btn-explore" href={`${home.explorer.replace(/\/$/, "")}/tx/${w.lpTx}`} target="_blank" rel="noreferrer">
-              LP {w.lpTx.slice(0, 6)}…{w.lpTx.slice(-4)}
+              LP {shortAddr(w.lpTx)}
             </a>
           ) : null}
         </div>

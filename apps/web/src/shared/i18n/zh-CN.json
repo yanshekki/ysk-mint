@@ -592,10 +592,25 @@
     "share": "下载卡片",
     "shareNote": "于本浏览器绘制。",
     "shareMark": "mint.ysk.hk · 未经审计",
-    "buy": "买入"
+    "buy": "买入",
+    "console": "代币所有人管理台",
+    "mintBtn": "增发",
+    "resumeBtn": "恢复交易",
+    "peerTitle": "跨链对等设置 (setPeer)",
+    "peerBtn": "设置 Peer"
   },
   "lock": {
-    "missing": "此锁定链接不完整。"
+    "missing": "此锁定链接不完整。",
+    "beneficiary": "受益人",
+    "locker": "锁仓合约",
+    "status": "状态",
+    "unlocked": "已到期解锁",
+    "withdrawn": "已提领",
+    "withdrawBtn": "提领 {{sym}}",
+    "extendTitle": "延长锁仓期",
+    "extendBtn": "延长 +{{d}} 天",
+    "transferTitle": "转移锁仓受益权",
+    "transferBtn": "转移受益人"
   },
   "settings": {
     "kicker": "偏好",
@@ -761,7 +776,12 @@
       "lpExtra": "V2／Aerodrome LP、Raydium／Meteora／Orca、Rhea、Minswap、BENQI chef LP。",
       "stakeCore": "原生质押（ETH Beacon、SOL、NEAR、Hyperliquid…）及已列 LST（Lido、kHYPE、sAVAX、stNEAR、mSOL…）。",
       "stakeExtra": "Avalanche P 链、Lido 提款队列、sAVAX 解押申请。"
-    }
+    },
+    "theme": "外观主题",
+    "themeHint": "切换专业日间浅色、深色终端模式，或跟随系统设置。",
+    "themeAuto": "跟随系统",
+    "themeLight": "日间浅色",
+    "themeDark": "深色终端"
   },
   "about": {
     "kicker": "公司",

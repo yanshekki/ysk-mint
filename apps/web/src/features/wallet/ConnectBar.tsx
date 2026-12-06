@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useTranslation } from "react-i18next";
@@ -50,6 +50,7 @@ import {
 import "@near-wallet-selector/modal-ui/styles.css";
 import "./nearModal.css";
 import { humanDomainName, useDomainName } from "../../lib/domainNames/index.ts";
+import { useResolvedTheme, useUserSettings } from "../../lib/userSettings.ts";
 import { SolanaSelector, WalletPicker } from "./SolanaSelector.tsx";
 
 function short(v: string, head = 6, tail = 4) {
@@ -63,15 +64,33 @@ function chipLabel(name: string | undefined, address?: string) {
   return address ? short(address, 4, 4) : "—";
 }
 
-export function ConnectBar() {
+type EcoRow = {
+  id: string;
+  title: string;
+  icon: string;
+  connected: boolean;
+  displayAddr: string;
+  rawAddr?: string;
+  tier: "core" | "more";
+  connectLabel: string;
+  isBusy: boolean;
+  onConnect: () => void;
+  onDisconnect: () => void;
+};
+
+export function ConnectBar({ onOpenSearch }: { onOpenSearch?: () => void }) {
   const { t, i18n } = useTranslation();
   const switchLocale = useSwitchLocale();
+  const resolvedTheme = useResolvedTheme();
+  const patchSettings = useUserSettings((s) => s.patch);
   const { address, isConnected } = useAccount();
   const { disconnect } = useDisconnect();
   const chainId = useChainId();
   const native = useNativeWallets();
   const chain = evmEnabledChains().find((c) => c.chainId === chainId);
   const [open, setOpen] = useState(false);
+  const [showMoreEco, setShowMoreEco] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [adaWallets, setAdaWallets] = useState<CardanoWalletInfo[]>([]);
   const [adaOpen, setAdaOpen] = useState(false);
@@ -87,11 +106,7 @@ export function ConnectBar() {
   const [xrplOpen, setXrplOpen] = useState(false);
   const [strkWallets, setStrkWallets] = useState<ExtraWalletInfo[]>([]);
   const [strkOpen, setStrkOpen] = useState(false);
-  const [pos, setPos] = useState({ top: 72, end: 24 });
   const [compactLang, setCompactLang] = useState(false);
-  const barRef = useRef<HTMLDivElement>(null);
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
 
   const hasNear = Boolean(native.nearAccount);
   const hasAda = Boolean(native.cardanoAddress);
@@ -129,32 +144,11 @@ export function ConnectBar() {
     if (!open) return;
     setAdaWallets(listCardanoWallets());
     void listSolanaWallets().then(setSolWallets);
-    const place = () => {
-      const el = btnRef.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      setPos({
-        top: r.bottom + 8,
-        end: Math.max(12, document.documentElement.dir === "rtl" ? r.left : window.innerWidth - r.right),
-      });
-    };
-    place();
-    const onDoc = (e: MouseEvent) => {
-      const n = e.target as Node;
-      if (barRef.current?.contains(n) || popRef.current?.contains(n)) return;
-      setOpen(false);
-    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
-    window.addEventListener("resize", place);
-    document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("resize", place);
-      document.removeEventListener("mousedown", onDoc);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
   const parts: string[] = [];
@@ -173,6 +167,7 @@ export function ConnectBar() {
   if (native.osmosisAddress) parts.push("OSMO");
   if (native.celestiaAddress) parts.push("TIA");
   if (hasStark) parts.push("STRK");
+
   const trigger =
     parts.length === 0
       ? t("wallet.connect")
@@ -186,8 +181,46 @@ export function ConnectBar() {
               ? `SOL ${chipLabel(solName, native.solanaAddress)}`
               : parts.join(" · ");
 
+  const copyAddr = (id: string, val?: string) => {
+    if (!val) return;
+    void navigator.clipboard?.writeText(val).then(() => {
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1600);
+    });
+  };
+
   return (
-    <div className="session-bar" ref={barRef}>
+    <div className="session-bar">
+      {onOpenSearch ? (
+        <button type="button" className="cmd-trigger" onClick={onOpenSearch} aria-label={t("nav.search")}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true" style={{ flexShrink: 0 }}>
+            <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
+            <path d="M20 20l-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          <span className="cmd-trigger-text">{t("nav.search")}</span>
+          <span className="cmd-kbd">⌘K</span>
+        </button>
+      ) : null}
+
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={() => patchSettings({ theme: resolvedTheme === "dark" ? "light" : "dark" })}
+        aria-label={resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
+        title={resolvedTheme === "dark" ? "Daylight Crisp" : "Obsidian Pro Dark"}
+      >
+        {resolvedTheme === "dark" ? (
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.9" />
+            <path d="M12 3v2M12 19v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M3 12h2M19 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+          </svg>
+        ) : (
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
+          </svg>
+        )}
+      </button>
+
       <label className="lang-dd-wrap">
         <span className="sr-only">{t("nav.lang")}</span>
         <select
@@ -204,7 +237,7 @@ export function ConnectBar() {
       </label>
 
       <ConnectButton.Custom>
-        {({ account, mounted, openConnectModal }) => {
+        {({ account, mounted, openConnectModal, openChainModal }) => {
           if (!mounted) {
             return (
               <button type="button" className="ghost-btn" disabled>
@@ -212,332 +245,356 @@ export function ConnectBar() {
               </button>
             );
           }
-          const menu = (
-            <div
-              className="session-pop"
-              ref={popRef}
-              role="dialog"
-              aria-label={t("wallet.session")}
-              style={{ top: pos.top, insetInlineEnd: pos.end }}
-            >
-              <p className="session-pop-title">{t("wallet.session")}</p>
 
-              <div className="session-row">
-                <div className="session-row-copy">
-                  <b>EVM · {chain?.short ?? "ETH"}</b>
-                  <span className="num">{account ? chipLabel(evmName, address) : t("wizard.wallet.idle")}</span>
-                </div>
-                {account ? (
-                  <button type="button" className="ghost-btn" onClick={() => disconnect()}>
-                    {t("wallet.disconnect")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="wallet-cta"
-                    onClick={() => {
-                      setOpen(false);
-                      openConnectModal();
-                    }}
-                  >
-                    {t("wallet.connect")}
-                  </button>
-                )}
-              </div>
+          const ecosystems: EcoRow[] = [
+            {
+              id: "evm",
+              title: `EVM · ${chain?.short ?? "ETH"}`,
+              icon: "/tokens/eth.png",
+              connected: Boolean(account),
+              displayAddr: account ? chipLabel(evmName, address) : t("wizard.wallet.idle"),
+              rawAddr: address,
+              tier: "core",
+              connectLabel: t("wallet.connect"),
+              isBusy: false,
+              onConnect: () => {
+                setOpen(false);
+                openConnectModal();
+              },
+              onDisconnect: () => disconnect(),
+            },
+            {
+              id: "sol",
+              title: "Solana",
+              icon: "/tokens/sol.png",
+              connected: hasSol,
+              displayAddr: hasSol ? solName || short(native.solanaAddress, 8, 8) : t("wizard.wallet.idle"),
+              rawAddr: native.solanaAddress,
+              tier: "core",
+              connectLabel: t("wallet.connectSolana"),
+              isBusy: busy === "sol",
+              onConnect: () => {
+                setOpen(false);
+                void listSolanaWallets().then(setSolWallets);
+                setSolOpen(true);
+              },
+              onDisconnect: () => void disconnectSolanaWallet(),
+            },
+            {
+              id: "ada",
+              title: "Cardano",
+              icon: "/tokens/ada.png",
+              connected: hasAda,
+              displayAddr: hasAda ? adaName || short(native.cardanoAddress, 10, 8) : t("wizard.wallet.idle"),
+              rawAddr: native.cardanoAddress,
+              tier: "core",
+              connectLabel: t("wallet.connectCardano"),
+              isBusy: busy === "ada",
+              onConnect: () => {
+                setOpen(false);
+                setAdaWallets(listCardanoWallets());
+                setAdaOpen(true);
+              },
+              onDisconnect: () => disconnectCardanoWallet(),
+            },
+            {
+              id: "near",
+              title: "NEAR",
+              icon: "/tokens/near.png",
+              connected: hasNear,
+              displayAddr: hasNear ? short(native.nearAccount, 10, 8) : t("wizard.wallet.idle"),
+              rawAddr: native.nearAccount,
+              tier: "core",
+              connectLabel: t("wallet.connectNear"),
+              isBusy: busy === "near",
+              onConnect: () => {
+                setBusy("near");
+                void connectNear().finally(() => setBusy(null));
+              },
+              onDisconnect: () => void disconnectNearWallet(),
+            },
+            {
+              id: "sui",
+              title: "Sui",
+              icon: "/tokens/sui.png",
+              connected: hasSui,
+              displayAddr: hasSui ? short(native.suiAddress, 8, 8) : t("wizard.wallet.idle"),
+              rawAddr: native.suiAddress,
+              tier: "core",
+              connectLabel: t("wallet.connectSui"),
+              isBusy: busy === "sui",
+              onConnect: () => {
+                setOpen(false);
+                void listSuiWallets().then(setSuiWallets);
+                setSuiOpen(true);
+              },
+              onDisconnect: () => disconnectSuiWallet(),
+            },
+            {
+              id: "ton",
+              title: "TON",
+              icon: "/tokens/ton.png",
+              connected: hasTon,
+              displayAddr: hasTon ? short(native.tonAddress, 8, 8) : t("wizard.wallet.idle"),
+              rawAddr: native.tonAddress,
+              tier: "core",
+              connectLabel: t("wallet.connectTon"),
+              isBusy: busy === "ton",
+              onConnect: () => {
+                setBusy("ton");
+                void connectTon().finally(() => setBusy(null));
+              },
+              onDisconnect: () => void disconnectTonWallet(),
+            },
+            {
+              id: "aptos",
+              title: "Aptos",
+              icon: "/tokens/apt.png",
+              connected: hasAptos,
+              displayAddr: hasAptos ? short(native.aptosAddress, 8, 8) : t("wizard.wallet.idle"),
+              rawAddr: native.aptosAddress,
+              tier: "more",
+              connectLabel: t("wallet.connectAptos"),
+              isBusy: busy === "aptos",
+              onConnect: () => {
+                setOpen(false);
+                void listAptosWallets().then(setAptosWallets);
+                setAptosOpen(true);
+              },
+              onDisconnect: () => disconnectAptosWallet(),
+            },
+            {
+              id: "btc",
+              title: "Bitcoin",
+              icon: "/tokens/btc.png",
+              connected: hasBtc,
+              displayAddr: hasBtc ? short(native.bitcoinAddress, 8, 8) : t("wizard.wallet.idle"),
+              rawAddr: native.bitcoinAddress,
+              tier: "more",
+              connectLabel: t("wallet.connectBtc"),
+              isBusy: busy === "btc",
+              onConnect: () => {
+                setOpen(false);
+                setBtcWallets(listBitcoinWallets());
+                setBtcOpen(true);
+              },
+              onDisconnect: () => disconnectBitcoinWallet(),
+            },
+            {
+              id: "tron",
+              title: "Tron",
+              icon: "/tokens/trx.png",
+              connected: hasTron,
+              displayAddr: hasTron ? short(native.tronAddress, 8, 8) : t("wizard.wallet.idle"),
+              rawAddr: native.tronAddress,
+              tier: "more",
+              connectLabel: t("wallet.connectTron"),
+              isBusy: busy === "tron",
+              onConnect: () => {
+                setBusy("tron");
+                void connectTron().finally(() => setBusy(null));
+              },
+              onDisconnect: () => disconnectTronWallet(),
+            },
+            {
+              id: "keplr",
+              title: "Cosmos (Keplr)",
+              icon: "/tokens/atom.png",
+              connected: hasKeplr,
+              displayAddr: hasKeplr ? short(native.cosmosAddress || native.osmosisAddress, 8, 8) : t("wizard.wallet.idle"),
+              rawAddr: native.cosmosAddress || native.osmosisAddress,
+              tier: "more",
+              connectLabel: t("wallet.connectKeplr"),
+              isBusy: busy === "keplr",
+              onConnect: () => {
+                setBusy("keplr");
+                void connectKeplr().finally(() => setBusy(null));
+              },
+              onDisconnect: () => disconnectKeplrWallet(),
+            },
+            {
+              id: "strk",
+              title: "Starknet",
+              icon: "/tokens/strk.png",
+              connected: hasStark,
+              displayAddr: hasStark ? short(native.starknetAddress, 8, 8) : t("wizard.wallet.idle"),
+              rawAddr: native.starknetAddress,
+              tier: "more",
+              connectLabel: t("wallet.connectArgent"),
+              isBusy: busy === "strk",
+              onConnect: () => {
+                setOpen(false);
+                setStrkWallets(listStarknetWallets());
+                setStrkOpen(true);
+              },
+              onDisconnect: () => disconnectStarknetWallet(),
+            },
+            {
+              id: "xrpl",
+              title: "XRP Ledger",
+              icon: "/tokens/xrp.png",
+              connected: hasXrpl,
+              displayAddr: hasXrpl ? short(native.xrplAddress, 8, 8) : t("wizard.wallet.idle"),
+              rawAddr: native.xrplAddress,
+              tier: "more",
+              connectLabel: t("wallet.connectXrpl"),
+              isBusy: busy === "xrpl",
+              onConnect: () => {
+                setOpen(false);
+                setXrplWallets(listXrplWallets());
+                setXrplOpen(true);
+              },
+              onDisconnect: () => disconnectXrplWallet(),
+            },
+            {
+              id: "xlm",
+              title: "Stellar",
+              icon: "/tokens/xlm.png",
+              connected: hasStellar,
+              displayAddr: hasStellar ? short(native.stellarAddress, 8, 8) : t("wizard.wallet.idle"),
+              rawAddr: native.stellarAddress,
+              tier: "more",
+              connectLabel: t("wallet.connectStellar"),
+              isBusy: busy === "xlm",
+              onConnect: () => {
+                setBusy("xlm");
+                void connectStellar().finally(() => setBusy(null));
+              },
+              onDisconnect: () => disconnectStellarWallet(),
+            },
+          ];
 
-              <div className="session-row">
-                <div className="session-row-copy">
-                  <b>NEAR</b>
-                  <span className="num">{hasNear ? short(native.nearAccount, 10, 8) : t("wizard.wallet.idle")}</span>
-                </div>
-                {hasNear ? (
-                  <button type="button" className="ghost-btn" onClick={() => void disconnectNearWallet()}>
-                    {t("wallet.disconnect")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="wallet-cta"
-                    disabled={busy === "near"}
-                    onClick={() => {
-                      setBusy("near");
-                      void connectNear().finally(() => setBusy(null));
-                    }}
-                  >
-                    {t("wallet.connectNear")}
-                  </button>
-                )}
-              </div>
+          const connectedRows = ecosystems.filter((e) => e.connected);
+          const availableCore = ecosystems.filter((e) => !e.connected && e.tier === "core");
+          const availableMore = ecosystems.filter((e) => !e.connected && e.tier === "more");
 
-              <div className="session-row">
-                <div className="session-row-copy">
-                  <b>Cardano</b>
-                  <span className="num">{hasAda ? adaName || short(native.cardanoAddress, 10, 8) : t("wizard.wallet.idle")}</span>
-                </div>
-                {hasAda ? (
-                  <button type="button" className="ghost-btn" onClick={() => disconnectCardanoWallet()}>
-                    {t("wallet.disconnect")}
-                  </button>
+          const renderRow = (row: EcoRow) => (
+            <div key={row.id} className={`wallet-eco-row${row.connected ? " is-connected" : ""}`}>
+              <span className="wallet-eco-ico">
+                <img src={row.icon} alt="" />
+              </span>
+              <div className="wallet-eco-copy">
+                <b>
+                  {row.title}
+                  {row.id === "evm" && row.connected ? (
+                    <button
+                      type="button"
+                      className="addr-pill"
+                      onClick={() => {
+                        setOpen(false);
+                        openChainModal();
+                      }}
+                    >
+                      ⇄
+                    </button>
+                  ) : null}
+                </b>
+                <span className="num">{row.displayAddr}</span>
+              </div>
+              <div className="wallet-eco-acts">
+                {row.connected ? (
+                  <>
+                    {row.rawAddr ? (
+                      <button
+                        type="button"
+                        className="legal-copy"
+                        onClick={() => copyAddr(row.id, row.rawAddr)}
+                      >
+                        {copiedId === row.id ? "✓" : t("me.copy", { defaultValue: "Copy" })}
+                      </button>
+                    ) : null}
+                    <button type="button" className="ghost-btn" style={{ height: 32, padding: "0 10px", fontSize: 12 }} onClick={row.onDisconnect}>
+                      {t("wallet.disconnect")}
+                    </button>
+                  </>
                 ) : (
                   <button
                     type="button"
                     className="wallet-cta"
-                    disabled={busy === "ada"}
-                    onClick={() => {
-                      setOpen(false);
-                      setAdaWallets(listCardanoWallets());
-                      setAdaOpen(true);
-                    }}
+                    style={{ height: 34, padding: "0 12px", fontSize: 13 }}
+                    disabled={row.isBusy}
+                    onClick={row.onConnect}
                   >
-                    {t("wallet.connectCardano")}
-                  </button>
-                )}
-              </div>
-
-              <div className="session-row">
-                <div className="session-row-copy">
-                  <b>Solana</b>
-                  <span className="num">{hasSol ? solName || short(native.solanaAddress, 8, 8) : t("wizard.wallet.idle")}</span>
-                </div>
-                {hasSol ? (
-                  <button type="button" className="ghost-btn" onClick={() => void disconnectSolanaWallet()}>
-                    {t("wallet.disconnect")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="wallet-cta"
-                    disabled={busy === "sol"}
-                    onClick={() => {
-                      setOpen(false);
-                      void listSolanaWallets().then(setSolWallets);
-                      setSolOpen(true);
-                    }}
-                  >
-                    {t("wallet.connectSolana")}
-                  </button>
-                )}
-              </div>
-
-              <div className="session-row">
-                <div className="session-row-copy">
-                  <b>Tron</b>
-                  <span className="num">{hasTron ? short(native.tronAddress, 8, 8) : t("wizard.wallet.idle")}</span>
-                </div>
-                {hasTron ? (
-                  <button type="button" className="ghost-btn" onClick={() => disconnectTronWallet()}>
-                    {t("wallet.disconnect")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="wallet-cta"
-                    disabled={busy === "tron"}
-                    onClick={() => {
-                      setBusy("tron");
-                      void connectTron().finally(() => setBusy(null));
-                    }}
-                  >
-                    {t("wallet.connectTron")}
-                  </button>
-                )}
-              </div>
-
-              <div className="session-row">
-                <div className="session-row-copy">
-                  <b>Sui</b>
-                  <span className="num">{hasSui ? short(native.suiAddress, 8, 8) : t("wizard.wallet.idle")}</span>
-                </div>
-                {hasSui ? (
-                  <button type="button" className="ghost-btn" onClick={() => disconnectSuiWallet()}>
-                    {t("wallet.disconnect")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="wallet-cta"
-                    disabled={busy === "sui"}
-                    onClick={() => {
-                      setOpen(false);
-                      void listSuiWallets().then(setSuiWallets);
-                      setSuiOpen(true);
-                    }}
-                  >
-                    {t("wallet.connectSui")}
-                  </button>
-                )}
-              </div>
-
-              <div className="session-row">
-                <div className="session-row-copy">
-                  <b>TON</b>
-                  <span className="num">{hasTon ? short(native.tonAddress, 8, 8) : t("wizard.wallet.idle")}</span>
-                </div>
-                {hasTon ? (
-                  <button type="button" className="ghost-btn" onClick={() => void disconnectTonWallet()}>
-                    {t("wallet.disconnect")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="wallet-cta"
-                    disabled={busy === "ton"}
-                    onClick={() => {
-                      setBusy("ton");
-                      void connectTon().finally(() => setBusy(null));
-                    }}
-                  >
-                    {t("wallet.connectTon")}
-                  </button>
-                )}
-              </div>
-
-              <div className="session-row">
-                <div className="session-row-copy">
-                  <b>Aptos</b>
-                  <span className="num">{hasAptos ? short(native.aptosAddress, 8, 8) : t("wizard.wallet.idle")}</span>
-                </div>
-                {hasAptos ? (
-                  <button type="button" className="ghost-btn" onClick={() => disconnectAptosWallet()}>
-                    {t("wallet.disconnect")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="wallet-cta"
-                    disabled={busy === "aptos"}
-                    onClick={() => {
-                      setOpen(false);
-                      void listAptosWallets().then(setAptosWallets);
-                      setAptosOpen(true);
-                    }}
-                  >
-                    {t("wallet.connectAptos")}
-                  </button>
-                )}
-              </div>
-
-              <div className="session-row">
-                <div className="session-row-copy">
-                  <b>Bitcoin</b>
-                  <span className="num">{hasBtc ? short(native.bitcoinAddress, 8, 8) : t("wizard.wallet.idle")}</span>
-                </div>
-                {hasBtc ? (
-                  <button type="button" className="ghost-btn" onClick={() => disconnectBitcoinWallet()}>
-                    {t("wallet.disconnect")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="wallet-cta"
-                    disabled={busy === "btc"}
-                    onClick={() => {
-                      setOpen(false);
-                      setBtcWallets(listBitcoinWallets());
-                      setBtcOpen(true);
-                    }}
-                  >
-                    {t("wallet.connectBtc")}
-                  </button>
-                )}
-              </div>
-              <div className="session-row">
-                <div className="session-row-copy">
-                  <b>XRPL</b>
-                  <span className="num">{hasXrpl ? short(native.xrplAddress, 8, 8) : t("wizard.wallet.idle")}</span>
-                </div>
-                {hasXrpl ? (
-                  <button type="button" className="ghost-btn" onClick={() => disconnectXrplWallet()}>
-                    {t("wallet.disconnect")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="wallet-cta"
-                    disabled={busy === "xrpl"}
-                    onClick={() => {
-                      setOpen(false);
-                      setXrplWallets(listXrplWallets());
-                      setXrplOpen(true);
-                    }}
-                  >
-                    {t("wallet.connectXrpl")}
-                  </button>
-                )}
-              </div>
-              <div className="session-row">
-                <div className="session-row-copy">
-                  <b>Stellar</b>
-                  <span className="num">{hasStellar ? short(native.stellarAddress, 8, 8) : t("wizard.wallet.idle")}</span>
-                </div>
-                {hasStellar ? (
-                  <button type="button" className="ghost-btn" onClick={() => disconnectStellarWallet()}>
-                    {t("wallet.disconnect")}
-                  </button>
-                ) : (
-                  <button type="button" className="wallet-cta" disabled={busy === "xlm"} onClick={() => { setBusy("xlm"); void connectStellar().finally(() => setBusy(null)); }}>
-                    {t("wallet.connectStellar")}
-                  </button>
-                )}
-              </div>
-              <div className="session-row">
-                <div className="session-row-copy">
-                  <b>Keplr</b>
-                  <span className="num">{hasKeplr ? short(native.cosmosAddress || native.osmosisAddress, 8, 8) : t("wizard.wallet.idle")}</span>
-                </div>
-                {hasKeplr ? (
-                  <button type="button" className="ghost-btn" onClick={() => disconnectKeplrWallet()}>
-                    {t("wallet.disconnect")}
-                  </button>
-                ) : (
-                  <button type="button" className="wallet-cta" disabled={busy === "keplr"} onClick={() => { setBusy("keplr"); void connectKeplr().finally(() => setBusy(null)); }}>
-                    {t("wallet.connectKeplr")}
-                  </button>
-                )}
-              </div>
-              <div className="session-row">
-                <div className="session-row-copy">
-                  <b>Starknet</b>
-                  <span className="num">{hasStark ? short(native.starknetAddress, 8, 8) : t("wizard.wallet.idle")}</span>
-                </div>
-                {hasStark ? (
-                  <button type="button" className="ghost-btn" onClick={() => disconnectStarknetWallet()}>
-                    {t("wallet.disconnect")}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="wallet-cta"
-                    disabled={busy === "strk"}
-                    onClick={() => {
-                      setOpen(false);
-                      setStrkWallets(listStarknetWallets());
-                      setStrkOpen(true);
-                    }}
-                  >
-                    {t("wallet.connectArgent")}
+                    {row.connectLabel}
                   </button>
                 )}
               </div>
             </div>
           );
+
+          const drawer = (
+            <>
+              <div className="wallet-drawer-backdrop" role="presentation" onClick={() => setOpen(false)} />
+              <aside className="wallet-drawer" role="dialog" aria-modal="true" aria-label={t("wallet.session")}>
+                <div className="wallet-drawer-head">
+                  <div>
+                    <h3>{t("wallet.session")}</h3>
+                    <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                      {t("wallet.count", { n: connectedRows.length })}
+                    </span>
+                  </div>
+                  <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="Close">
+                    ✕
+                  </button>
+                </div>
+                <div className="wallet-drawer-body">
+                  {connectedRows.length > 0 ? (
+                    <div>
+                      <p className="wallet-sec-title">
+                        <span>● {t("wallet.session")}</span>
+                        <span>{connectedRows.length}</span>
+                      </p>
+                      <div className="wallet-eco-grid">{connectedRows.map(renderRow)}</div>
+                    </div>
+                  ) : null}
+
+                  <div>
+                    <p className="wallet-sec-title">
+                      <span>{t("lp.markets")}</span>
+                    </p>
+                    <div className="wallet-eco-grid">{availableCore.map(renderRow)}</div>
+                  </div>
+
+                  {availableMore.length > 0 ? (
+                    <div>
+                      <button
+                        type="button"
+                        className="me-chip"
+                        style={{ width: "100%", justifyContent: "center" }}
+                        onClick={() => setShowMoreEco((v) => !v)}
+                      >
+                        {showMoreEco ? t("lp.lessChains") : t("lp.moreChains")}
+                        <span className="me-count">{availableMore.length}</span>
+                      </button>
+                      {showMoreEco ? (
+                        <div className="wallet-eco-grid" style={{ marginTop: 10 }}>
+                          {availableMore.map(renderRow)}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              </aside>
+            </>
+          );
+
           return (
             <div className="session-menu">
               <button
-                ref={btnRef}
                 type="button"
-                className={`wallet-session-btn ${any ? "on" : ""}`}
+                className={any ? "wallet-session-btn on" : "wallet-cta"}
                 aria-expanded={open}
                 onClick={() => setOpen((v) => !v)}
               >
-                <span className={`wallet-dot ${any ? "wallet-dot-on" : ""}`} />
+                {any ? <span className="wallet-dot wallet-dot-on" /> : null}
                 <span className="wallet-session-label">{trigger}</span>
               </button>
-              {open ? createPortal(menu, document.body) : null}
+              {open ? createPortal(drawer, document.body) : null}
             </div>
           );
         }}
       </ConnectButton.Custom>
+
       <WalletPicker
         open={adaOpen}
         kicker="Cardano"

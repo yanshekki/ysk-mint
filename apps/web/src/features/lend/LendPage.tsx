@@ -12,6 +12,7 @@ import { useLendMarkets } from "../../lib/useLendMarkets.ts";
 import { useUserSettings } from "../../lib/userSettings.ts";
 import { ChipBusy } from "../../shared/ui/LiveDock.tsx";
 import { Metric } from "../../shared/ui/Metric.tsx";
+import { SkeletonRows } from "../../shared/ui/Skeleton.tsx";
 import { SortHead, useSort } from "../../shared/ui/SortTable.tsx";
 
 const PRIMARY_LEND_IDS = new Set([1, 8453, 42161, 43114, 56, 137, 10, 999, 101, 397, 784, 637]);
@@ -261,18 +262,18 @@ export function LendPage() {
       </div>
       <div className="workspace-scroll">
         <div className="me-desk">
-          <div className="lend-stats lend-stats-bar">
-            <div className="lend-stat">
-              <b>{stats.tvl == null && markets.loading ? "…" : fmtUsd(stats.tvl)}</b>
-              <span>{t("lend.statTvl")}</span>
+          <div className="kpi-strip">
+            <div className="kpi-card">
+              <span className="kpi-card-label">{t("lend.statTvl")}</span>
+              <b className="kpi-card-val num">{stats.tvl == null && markets.loading ? "…" : fmtUsd(stats.tvl)}</b>
             </div>
-            <div className="lend-stat">
-              <b>{markets.loading && !markets.rows.length ? "…" : stats.markets}</b>
-              <span>{t("lend.statMarkets")}</span>
+            <div className="kpi-card">
+              <span className="kpi-card-label">{t("lend.statMarkets")}</span>
+              <b className="kpi-card-val num">{markets.loading && !markets.rows.length ? "…" : stats.markets}</b>
             </div>
-            <div className="lend-stat">
-              <b>{markets.loading && !markets.rows.length ? "…" : stats.protocols}</b>
-              <span>{t("lend.statProtocols")}</span>
+            <div className="kpi-card">
+              <span className="kpi-card-label">{t("lend.statProtocols")}</span>
+              <b className="kpi-card-val num">{markets.loading && !markets.rows.length ? "…" : stats.protocols}</b>
             </div>
           </div>
           <LendChainBar filter={filter} onPick={setChainFilter} />
@@ -317,7 +318,7 @@ export function LendPage() {
             {markets.error && !markets.rows.length ? (
               <p className="me-card-empty">{t("lend.rpcError")}</p>
             ) : !markets.rows.length && markets.loading ? (
-              <p className="me-card-empty">{readingShort ? t("lend.loadingChain", { chain: readingShort }) : t("lend.loading")}</p>
+              <SkeletonRows count={8} />
             ) : !markets.rows.length ? (
               <p className="me-card-empty">{t("lend.empty")}</p>
             ) : !marketSort.sorted.length ? (

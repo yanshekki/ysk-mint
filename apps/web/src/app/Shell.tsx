@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAccount, useBalance, useChainId } from "wagmi";
 import { evmEnabledChains } from "@ysk-mint/config";
 import { ConnectBar } from "../features/wallet/ConnectBar.tsx";
+import { CommandPalette } from "../shared/ui/CommandPalette.tsx";
 import { LiveDock } from "../shared/ui/LiveDock.tsx";
 import { useNativeWallets } from "../lib/nativeWallets.ts";
 import { canonicalLocale, localeFromPathname, stripLocalePrefix } from "../lib/locale.ts";
@@ -11,27 +12,23 @@ import { DocumentHead } from "./DocumentHead.tsx";
 import { LocaleLink } from "./LocaleLink.tsx";
 import i18n from "../lib/i18n.ts";
 
-const NAV = [
+const EXPLORE_NAV = [
   ["/", "nav.lp"],
   ["/stocks", "nav.stocks"],
-  ["/scale", "nav.scale"],
   ["/lend", "nav.lend"],
-  ["/create", "nav.create"],
-  ["/transfer", "nav.transfer"],
-  ["/me", "nav.me"],
-  ["/settings", "nav.settings"],
+  ["/scale", "nav.scale"],
 ] as const;
 
 const TAB_NAV = [
   ["/", "nav.lp", "markets"],
-  ["/stocks", "nav.stocks", "stocks"],
   ["/lend", "nav.lend", "lend"],
+  ["/create", "nav.create", "create"],
   ["/me", "nav.me", "me"],
 ] as const;
 
 const MORE_LINKS = [
+  ["/stocks", "nav.stocks"],
   ["/scale", "nav.scale"],
-  ["/create", "nav.create"],
   ["/transfer", "nav.transfer"],
   ["/settings", "nav.settings"],
 ] as const;
@@ -47,7 +44,9 @@ const GITHUB = "https://github.com/yanshekki/ysk-mint";
 
 function navOn(path: string, href: string) {
   const rest = stripLocalePrefix(path);
-  return rest === href || (href !== "/" && rest.startsWith(href));
+  if (href === "/") return rest === "/" || rest.startsWith("/pair/");
+  if (href === "/create") return rest === "/create" || rest.startsWith("/token/") || rest.startsWith("/locks/");
+  return rest === href || rest.startsWith(href);
 }
 
 function moreOn(path: string) {
@@ -106,11 +105,10 @@ function TabIcon({ name }: { name: (typeof TAB_NAV)[number][2] | "more" }) {
       </svg>
     );
   }
-  if (name === "stocks") {
+  if (name === "create") {
     return (
       <svg {...common}>
-        <path {...stroke} d="M4 16l5-5 3 3 8-9" />
-        <path {...stroke} d="M15 5h5v5" />
+        <path {...stroke} d="M12 3l2.2 5.3L19.5 10.5l-5.3 2.2L12 18l-2.2-5.3L4.5 10.5l5.3-2.2L12 3z" />
       </svg>
     );
   }
@@ -148,6 +146,7 @@ export function Shell() {
   const native = useNativeWallets();
   const chain = evmEnabledChains().find((c) => c.chainId === chainId);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
 
   useEffect(() => {
     const urlLng = localeFromPathname(loc.pathname);
@@ -159,13 +158,25 @@ export function Shell() {
   }, [loc.pathname]);
 
   useEffect(() => {
-    if (!moreOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMoreOpen(false);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+        return;
+      }
+      if (e.key === "/" && !cmdOpen) {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement | null)?.isContentEditable) return;
+        e.preventDefault();
+        setCmdOpen(true);
+      }
+      if (e.key === "Escape" && moreOpen) {
+        setMoreOpen(false);
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [moreOpen]);
+  }, [cmdOpen, moreOpen]);
 
   const sessionChips: string[] = [];
   if (isConnected) sessionChips.push(`${chain?.short ?? "EVM"}${gasLabel(bal.data?.formatted)}`);
@@ -184,21 +195,41 @@ export function Shell() {
           <img className="logo-mark" src="/logo.svg" width={28} height={28} alt="" />
           <span className="logo-name">{t("app.name")}</span>
         </LocaleLink>
-        <nav className="top-nav">
-          {NAV.map(([href, key]) => (
-            <LocaleLink key={href} to={href} className={navOn(loc.pathname, href) ? "on" : ""}>
+
+        <nav className="top-nav-groups" aria-label={t("app.name")}>
+          {EXPLORE_NAV.map(([href, key]) => (
+            <LocaleLink key={href} to={href} className={`top-nav-link ${navOn(loc.pathname, href) ? "on" : ""}`}>
               {t(key)}
             </LocaleLink>
           ))}
+          <span className="nav-divider" aria-hidden="true" />
+          <LocaleLink to="/me" className={`top-nav-link ${navOn(loc.pathname, "/me") ? "on" : ""}`}>
+            {t("nav.me")}
+          </LocaleLink>
+          <span className="nav-divider" aria-hidden="true" />
+          <LocaleLink to="/create" className={`top-nav-link top-nav-mint ${navOn(loc.pathname, "/create") ? "on" : ""}`}>
+            ✦ {t("nav.create")}
+          </LocaleLink>
+          <LocaleLink to="/transfer" className={`top-nav-link ${navOn(loc.pathname, "/transfer") ? "on" : ""}`}>
+            {t("nav.transfer")}
+          </LocaleLink>
+          <LocaleLink to="/settings" className={`top-nav-link ${navOn(loc.pathname, "/settings") ? "on" : ""}`}>
+            {t("nav.settings")}
+          </LocaleLink>
         </nav>
+
         <div className="top-right">
-          <ConnectBar />
+          <ConnectBar onOpenSearch={() => setCmdOpen(true)} />
         </div>
       </header>
+
       <main className="stage">
         <Outlet />
       </main>
+
       <LiveDock />
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+
       {moreOpen ? (
         <>
           <button type="button" className="more-sheet-backdrop" aria-hidden="true" tabIndex={-1} onClick={() => setMoreOpen(false)} />
@@ -223,6 +254,7 @@ export function Shell() {
           </div>
         </>
       ) : null}
+
       <footer className="botbar">
         <div className="bot-meta">
           <LocaleLink to="/about" className="bot-powered">
@@ -242,7 +274,11 @@ export function Shell() {
         </div>
         <nav className="bot-nav" aria-label={t("app.name")}>
           {TAB_NAV.map(([href, key, icon]) => (
-            <LocaleLink key={href} to={href} className={navOn(loc.pathname, href) ? "on" : ""}>
+            <LocaleLink
+              key={href}
+              to={href}
+              className={`${icon === "create" ? "bot-nav-mint " : ""}${navOn(loc.pathname, href) ? "on" : ""}`}
+            >
               <TabIcon name={icon} />
               <span>{t(key)}</span>
             </LocaleLink>

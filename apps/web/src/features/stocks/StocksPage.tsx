@@ -4,12 +4,14 @@ import { LocaleLink as Link } from "../../app/LocaleLink.tsx";
 import { localePath } from "../../lib/locale.ts";
 import { useTranslation } from "react-i18next";
 import { scansMarketChain, useDexMarkets, type MarketRow } from "../../lib/useDexMarkets.ts";
-import { fmtDepthUsd, fmtQuoteUsd } from "../../lib/defiQuotes.ts";
+import { fmtCompact, fmtDepthUsd, fmtQuoteUsd } from "../../lib/defiQuotes.ts";
 import { chainIcon } from "../../lib/chainIcon.ts";
 import { ChipBusy } from "../../shared/ui/LiveDock.tsx";
 import { useLiveStatus } from "../../lib/liveStatus.ts";
 import { SortHead, useSort } from "../../shared/ui/SortTable.tsx";
 import { Metric } from "../../shared/ui/Metric.tsx";
+import { SegmentedTabs } from "../../shared/ui/SegmentedTabs.tsx";
+import { SkeletonRows } from "../../shared/ui/Skeleton.tsx";
 import { useUserSettings } from "../../lib/userSettings.ts";
 import { isTokenizedUsEquityPair, usEquityChainIds, usEquityMarketChains } from "../../lib/usEquity.ts";
 
@@ -193,6 +195,16 @@ export function StocksPage() {
     });
   }
 
+  const stockStats = useMemo(() => {
+    let totalDepth = 0;
+    const chainsSet = new Set<number>();
+    for (const r of marketFiltered) {
+      if (r.depth && Number.isFinite(r.depth)) totalDepth += r.depth;
+      chainsSet.add(r.chainId);
+    }
+    return { totalDepth, pairs: marketFiltered.length, chains: chainsSet.size };
+  }, [marketFiltered]);
+
   return (
     <section className="workspace">
       <div className="workspace-head">
@@ -201,9 +213,30 @@ export function StocksPage() {
           <h1>{t("nav.stocks")}</h1>
           <p className="mt-1 text-[15px] text-text-sub">{t("stocks.hint")}</p>
         </div>
+        <SegmentedTabs
+          value="stocks"
+          items={[
+            { id: "crypto", label: t("nav.lp"), href: "/" },
+            { id: "stocks", label: t("nav.stocks"), href: "/stocks" },
+          ]}
+        />
       </div>
       <div className="workspace-scroll">
         <div className="me-desk">
+          <div className="kpi-strip">
+            <div className="kpi-card">
+              <span className="kpi-card-label">{t("lp.depth")}</span>
+              <b className="kpi-card-val num">{markets.loading && !stockStats.totalDepth ? "…" : stockStats.totalDepth > 0 ? `$${fmtCompact(stockStats.totalDepth)}` : "—"}</b>
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-card-label">{t("nav.stocks")}</span>
+              <b className="kpi-card-val num">{markets.loading && !stockStats.pairs ? "…" : stockStats.pairs}</b>
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-card-label">{t("lp.cols.chain")}</span>
+              <b className="kpi-card-val num">{markets.loading && !stockStats.chains ? "…" : stockStats.chains || stockChains.length}</b>
+            </div>
+          </div>
           <div className="me-chips">
             <button type="button" className={`me-chip ${filter === "all" ? "me-chip-on" : ""}`} onClick={() => setChainFilter("all")}>
               {t("lp.all")}
@@ -248,7 +281,7 @@ export function StocksPage() {
             {markets.error && !equityRows.length ? (
               <p className="me-card-empty">{t("lp.rpcError")}</p>
             ) : !equityRows.length && markets.loading ? (
-              <p className="me-card-empty">{readingShort ? t("lp.loadingChain", { chain: readingShort }) : t("lp.loading")}</p>
+              <SkeletonRows count={8} />
             ) : !equityRows.length ? (
               <p className="me-card-empty">{t("stocks.empty")}</p>
             ) : !marketSort.sorted.length ? (

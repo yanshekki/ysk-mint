@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatEther, getAddress, zeroAddress, type Address } from "viem";
+import { formatEther, formatUnits, getAddress, isAddress, parseUnits, zeroAddress, type Address } from "viem";
 import { useAccount, useChainId, useConfig, useReadContracts, useSwitchChain } from "wagmi";
 import { getPublicClient, getWalletClient } from "wagmi/actions";
 import {
@@ -26,12 +26,12 @@ import { shortAddr } from "../../lib/lendFormat.ts";
 
 const PRIMARY_XFER = new Set([1, 8453, 42161, 43114, 56, 137, 10, 999]);
 
-function fmtFee(wei: string) {
+function fmtFee(wei: string, sym = "ETH") {
   try {
     const n = Number(formatEther(BigInt(wei)));
     if (!Number.isFinite(n) || n <= 0) return "—";
-    if (n < 0.000001) return "<0.000001 ETH";
-    return `${n.toLocaleString(undefined, { maximumFractionDigits: 6 })} ETH`;
+    if (n < 0.000001) return `<0.000001 ${sym}`;
+    return `${n.toLocaleString(undefined, { maximumFractionDigits: 6 })} ${sym}`;
   } catch {
     return "—";
   }
@@ -83,6 +83,7 @@ type Pick = {
   name: string;
   icon: string;
   amount: string;
+  decimals: number;
   contract: `0x${string}`;
   chainId: number;
   chainTag: string;
@@ -99,6 +100,9 @@ export function TransferPage() {
   const evmHold = useEvmHoldings(address);
   const [pick, setPick] = useState<Pick | null>(null);
   const [pct, setPct] = useState<(typeof PCT)[number]>(25);
+  const [customAmt, setCustomAmt] = useState("");
+  const [customRecipOn, setCustomRecipOn] = useState(false);
+  const [customRecip, setCustomRecip] = useState("");
   const [dstKey, setDstKey] = useState(ChainKey.Base);
   const [quote, setQuote] = useState("");
   const [errors, setErrors] = useState<LaunchError[]>([]);
@@ -111,11 +115,17 @@ export function TransferPage() {
   const waitGen = useRef(0);
 
   const srcChainId = pick?.chainId ?? chainId;
+  const srcChain = Object.values(CHAINS).find((c) => c.chainId === srcChainId);
   const dst = CHAINS[dstKey as keyof typeof CHAINS];
   const destIsNative = dst?.vm !== "evm" || !dst.eid;
   const destIsSelf = Boolean(dst?.evm && dst.chainId === srcChainId);
   const destBlocked = destIsNative || destIsSelf;
   const token = pick?.contract ?? (pasted.startsWith("0x") ? (pasted as `0x${string}`) : "");
+  const effectiveRecipient: Address | undefined = customRecipOn
+    ? isAddress(customRecip.trim(), { strict: false })
+      ? (getAddress(customRecip.trim()) as Address)
+      : undefined
+    : address;
 
   const holdRows = useMemo(
     () =>
@@ -149,6 +159,7 @@ export function TransferPage() {
         name: w.name || w.symbol || "OFT",
         icon: chainIcon(c),
         amount: "",
+        decimals: w.decimals || 18,
         contract: v.token,
         chainId: c.chainId,
         chainTag: c.short,
@@ -170,13 +181,14 @@ export function TransferPage() {
         name: r.name,
         icon: r.icon,
         amount: r.amount,
+        decimals: r.decimals ?? 18,
         contract: r.contract as `0x${string}`,
         chainId: r.chainId,
         chainTag: r.chainTag ?? "",
       });
     });
     return [...launched, ...fromHold];
-  }, [holdRows, oftProbe.data, w.name, w.perChain, w.symbol]);
+  }, [holdRows, oftProbe.data, w.decimals, w.name, w.perChain, w.symbol]);
 
   const evmGroup = issuanceGroups().find((g) => g.vm === "evm");
   const destMain = (evmGroup?.main ?? []).filter((c) => c.eid > 0);
@@ -189,10 +201,25 @@ export function TransferPage() {
     : moreChains
       ? [...destPrimary, ...destExtra]
       : destPrimary.concat(destExtra.filter((c) => c.key === dstKey));
-  const canAct = Boolean(address && token && token.toLowerCase() !== zeroAddress && !destBlocked && dst?.eid);
+  const canAct = Boolean(address && effectiveRecipient && token && token.toLowerCase() !== zeroAddress && !destBlocked && dst?.eid);
+
+  const resolveSendValue = useCallback(
+    (bal: bigint, dec: number): bigint => {
+      const trimmed = customAmt.trim();
+      if (trimmed) {
+        try {
+          return parseUnits(trimmed, dec);
+        } catch {
+          return 0n;
+        }
+      }
+      return (bal * BigInt(pct)) / 100n;
+    },
+    [customAmt, pct],
+  );
 
   const quoteNow = useCallback(async () => {
-    if (!address || !token || destBlocked || !dst?.eid) return;
+    if (!address || !effectiveRecipient || !token || destBlocked || !dst?.eid) return;
     setErrors([]);
     setQuote("");
     try {
@@ -226,13 +253,23 @@ export function TransferPage() {
         ]);
         return;
       }
-      const bal = await client.readContract({
-        address: token as `0x${string}`,
-        abi: yskOftAbi,
-        functionName: "balanceOf",
-        args: [address],
-      });
-      const value = (bal * BigInt(pct)) / 100n;
+      const [bal, decRes] = await Promise.all([
+        client.readContract({
+          address: token as `0x${string}`,
+          abi: yskOftAbi,
+          functionName: "balanceOf",
+          args: [address],
+        }),
+        client
+          .readContract({
+            address: token as `0x${string}`,
+            abi: yskOftAbi,
+            functionName: "decimals",
+          })
+          .catch(() => pick?.decimals ?? 18),
+      ]);
+      const value = resolveSendValue(bal, Number(decRes));
+      if (value <= 0n) return;
       const fee = await client.readContract({
         address: token as `0x${string}`,
         abi: yskOftAbi,
@@ -240,7 +277,7 @@ export function TransferPage() {
         args: [
           {
             dstEid: dst.eid,
-            to: toPeerBytes32(address),
+            to: toPeerBytes32(effectiveRecipient),
             amountLD: value,
             minAmountLD: value,
             extraOptions: lzExecutorLzReceiveOption(),
@@ -254,7 +291,7 @@ export function TransferPage() {
     } catch (e) {
       setErrors([errorFromCatch(e, locale, t("transfer.notOft"))]);
     }
-  }, [address, chainId, config, destBlocked, dst?.eid, locale, pct, pick, srcChainId, switchChainAsync, t, token]);
+  }, [address, chainId, config, destBlocked, dst?.eid, effectiveRecipient, locale, pick, resolveSendValue, srcChainId, switchChainAsync, t, token]);
 
   useEffect(() => {
     if (pick && !walletPicks.some((p) => p.id === pick.id)) {
@@ -263,17 +300,18 @@ export function TransferPage() {
       setErrors([]);
     }
   }, [pick, walletPicks]);
+
   useEffect(() => {
     if (!canAct || (!pick && !pasted)) {
       setQuote("");
       return;
     }
-    const handle = window.setTimeout(() => void quoteNow(), 200);
+    const handle = window.setTimeout(() => void quoteNow(), 250);
     return () => window.clearTimeout(handle);
   }, [canAct, pasted, pick, quoteNow]);
 
   async function doSend() {
-    if (!address || !token || !dst?.eid) return;
+    if (!address || !effectiveRecipient || !token || !dst?.eid) return;
     setBusy(true);
     setErrors([]);
     try {
@@ -283,16 +321,25 @@ export function TransferPage() {
       const client = getPublicClient(config, { chainId: pick?.chainId ?? srcChainId });
       const signer = await getWalletClient(config, { chainId: pick?.chainId ?? srcChainId });
       if (!client || !signer) throw new Error("missing client");
-      const bal = await client.readContract({
-        address: token as `0x${string}`,
-        abi: yskOftAbi,
-        functionName: "balanceOf",
-        args: [address],
-      });
-      const value = (bal * BigInt(pct)) / 100n;
+      const [bal, decRes] = await Promise.all([
+        client.readContract({
+          address: token as `0x${string}`,
+          abi: yskOftAbi,
+          functionName: "balanceOf",
+          args: [address],
+        }),
+        client
+          .readContract({
+            address: token as `0x${string}`,
+            abi: yskOftAbi,
+            functionName: "decimals",
+          })
+          .catch(() => pick?.decimals ?? 18),
+      ]);
+      const value = resolveSendValue(bal, Number(decRes));
       const sendParam = {
         dstEid: dst.eid,
-        to: toPeerBytes32(address),
+        to: toPeerBytes32(effectiveRecipient),
         amountLD: value,
         minAmountLD: value,
         extraOptions: lzExecutorLzReceiveOption(),
@@ -342,7 +389,7 @@ export function TransferPage() {
         address: destToken,
         abi: yskOftAbi,
         functionName: "balanceOf",
-        args: [address],
+        args: [effectiveRecipient],
       });
       setDestWait({ status: "waiting", destToken });
       setBusy(false);
@@ -354,10 +401,10 @@ export function TransferPage() {
           address: destToken,
           abi: yskOftAbi,
           functionName: "balanceOf",
-          args: [address],
+          args: [effectiveRecipient],
         });
         if (now >= before + value) {
-          cacheInvalidateAccount(address);
+          cacheInvalidateAccount(effectiveRecipient);
           setDestWait({ status: "ok", destToken });
           return;
         }
@@ -379,6 +426,7 @@ export function TransferPage() {
   function selectPick(p: Pick) {
     setPick(p);
     setPaste(false);
+    setCustomAmt("");
     setQuote("");
     resetSend();
     const src = Object.values(CHAINS).find((c) => c.chainId === p.chainId);
@@ -389,6 +437,25 @@ export function TransferPage() {
     }
     if (src?.testnet) setMoreChains(false);
     void switchChainAsync({ chainId: p.chainId }).catch(() => undefined);
+  }
+
+  async function applyPctToInput(nextPct: (typeof PCT)[number]) {
+    setPct(nextPct);
+    setCustomAmt("");
+    resetSend();
+    if (!address || !token) return;
+    try {
+      const client = getPublicClient(config, { chainId: pick?.chainId ?? srcChainId });
+      if (!client) return;
+      const [bal, decRes] = await Promise.all([
+        client.readContract({ address: token as Address, abi: yskOftAbi, functionName: "balanceOf", args: [address] }),
+        client.readContract({ address: token as Address, abi: yskOftAbi, functionName: "decimals" }).catch(() => pick?.decimals ?? 18),
+      ]);
+      const val = (bal * BigInt(nextPct)) / 100n;
+      setCustomAmt(formatUnits(val, Number(decRes)));
+    } catch {
+      /* keep pct fallback */
+    }
   }
 
   return (
@@ -496,17 +563,48 @@ export function TransferPage() {
           <section className="me-card">
             <div className="me-card-head">
               <b>{t("transfer.amount")}</b>
+              <label style={{ marginInlineStart: "auto", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={customRecipOn}
+                  onChange={(e) => {
+                    setCustomRecipOn(e.target.checked);
+                    resetSend();
+                  }}
+                />
+                <span>Recipient 0x…</span>
+              </label>
             </div>
-            <div className="me-card-body">
-              <ChipGroup
-                ariaLabel="pct"
-                value={pct}
-                onChange={(v) => {
-                  setPct(v);
+            <div className="me-card-body" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <input
+                className="field-text num"
+                inputMode="decimal"
+                placeholder={`${t("me.amount")}${pick?.symbol ? ` (${pick.symbol})` : ""}`}
+                value={customAmt}
+                onChange={(e) => {
+                  setCustomAmt(e.target.value);
                   resetSend();
                 }}
+              />
+              <ChipGroup
+                ariaLabel="pct"
+                value={customAmt ? (-1 as never) : pct}
+                onChange={(v) => void applyPctToInput(v)}
                 options={PCT.map((p) => ({ value: p, label: p === 100 ? "Max" : `${p}%` }))}
               />
+              {customRecipOn ? (
+                <div>
+                  <input
+                    className="field-text num"
+                    placeholder={address ?? "0x…"}
+                    value={customRecip}
+                    onChange={(e) => {
+                      setCustomRecip(e.target.value);
+                      resetSend();
+                    }}
+                  />
+                </div>
+              ) : null}
             </div>
           </section>
 
@@ -514,11 +612,17 @@ export function TransferPage() {
             <div className="me-card-head">
               <b>{t("transfer.quote")}</b>
             </div>
-            <div className="lend-stats" style={{ padding: "12px 16px 0" }}>
+            <div className="lend-stats" style={{ padding: "12px 16px 12px" }}>
               <div className="lend-stat">
-                <b className="num">{quote ? fmtFee(quote) : "—"}</b>
+                <b className="num">{quote ? fmtFee(quote, srcChain?.nativeSymbol ?? "ETH") : "—"}</b>
                 <span>{t("transfer.fee")}</span>
               </div>
+              {dst ? (
+                <div className="lend-stat">
+                  <b className="num">EID {dst.eid}</b>
+                  <span>{dst.name}</span>
+                </div>
+              ) : null}
             </div>
             {errors.length ? (
               <ul className="me-errors">
@@ -528,25 +632,49 @@ export function TransferPage() {
               </ul>
             ) : null}
             {sentHash && dst ? (
-              <div className="xfer-acts">
-                {srcExplorerTx(srcChainId, sentHash) ? (
-                  <a className="me-pool-btn me-pool-btn-explore" href={srcExplorerTx(srcChainId, sentHash)} target="_blank" rel="noreferrer">
-                    {t("transfer.sent")} {shortAddr(sentHash)}
-                  </a>
-                ) : null}
-                <a className="me-pool-btn me-pool-btn-explore" href={lzScanUrl(sentHash, Boolean(dst.testnet))} target="_blank" rel="noreferrer">
-                  {t("transfer.lzScan")}
-                </a>
+              <div style={{ padding: "0 16px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
+                <div className="tx-stepper">
+                  <div className="tx-step-row is-done">
+                    <span className="tx-step-num">✓</span>
+                    <div>
+                      <b>1 · {srcChain?.short ?? "Source"} Burn</b>
+                      <span className="field-note num" style={{ marginTop: 0 }}>
+                        {shortAddr(sentHash)}
+                      </span>
+                    </div>
+                    {srcExplorerTx(srcChainId, sentHash) ? (
+                      <a className="me-pool-btn me-pool-btn-explore" href={srcExplorerTx(srcChainId, sentHash)} target="_blank" rel="noreferrer">
+                        {t("lp.explorerBtn")} ↗
+                      </a>
+                    ) : null}
+                  </div>
+                  <div className={`tx-step-row ${destWait?.status === "ok" ? "is-done" : "is-active"}`}>
+                    <span className="tx-step-num">{destWait?.status === "ok" ? "✓" : "2"}</span>
+                    <div>
+                      <b>2 · LayerZero DVN</b>
+                      <span className="field-note" style={{ marginTop: 0 }}>
+                        {destWait?.status === "ok" ? "Verified" : t("transfer.destWait")}
+                      </span>
+                    </div>
+                    <a className="me-pool-btn me-pool-btn-explore" href={lzScanUrl(sentHash, Boolean(dst.testnet))} target="_blank" rel="noreferrer">
+                      {t("transfer.lzScan")} ↗
+                    </a>
+                  </div>
+                  <div className={`tx-step-row ${destWait?.status === "ok" ? "is-done" : ""}`}>
+                    <span className="tx-step-num">{destWait?.status === "ok" ? "✓" : "3"}</span>
+                    <div>
+                      <b>3 · {dst.short} Mint</b>
+                      <span className="field-note" style={{ marginTop: 0 }}>
+                        {destWait?.status === "ok"
+                          ? t("transfer.destOk", { token: shortAddr(destWait.destToken) })
+                          : destWait?.status === "timeout"
+                            ? t("transfer.destTimeout")
+                            : "…"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
-            ) : null}
-            {destWait ? (
-              <p className={`set-note set-note-pad ${destWait.status === "timeout" ? "xfer-dest-fail" : ""}`}>
-                {destWait.status === "waiting"
-                  ? t("transfer.destWait")
-                  : destWait.status === "ok"
-                    ? t("transfer.destOk", { token: shortAddr(destWait.destToken) })
-                    : t("transfer.destTimeout")}
-              </p>
             ) : null}
           </section>
         </div>
