@@ -10,8 +10,8 @@ A static React SPA talks to wallets and public RPC (and a few protocol HTTP endp
 
 1. `packages/contracts` — enums, errors, validation library, OFT, factory, LP manager, locker.
 2. `packages/config` — chain list, LayerZero endpoints, numeric constants, enum lock file, contract address slots (mainnet factories remain zero).
-3. `packages/sdk` — decode reverts, validate drafts, encode calldata.
-4. `apps/web` — locale router, document head, wallet, markets, tokenized US stocks, lending, holdings, launch wizard, settings. No product HTTP API.
+3. `packages/sdk` — decode reverts, validate drafts, encode calldata, full `YskOFT` owner and `LiquidityLocker` vault ABIs.
+4. `apps/web` — dual-theme design system (`styles/theme.css`, `styles/pro-ui.css`), `⌘K` command palette, slide-over wallet hub, locale router, document head, markets, tokenized US stocks, lending, holdings cockpit, dual-column launch studio, owner/locker consoles, settings. No product HTTP API.
 
 ## Web app
 
@@ -35,7 +35,7 @@ The SPA is uploaded as static files behind Cloudflare proxy. Vite hashes JS/CSS 
 
 ## Token deploy
 
-`TokenFactory` deploys one `YskOFT` implementation per chain (endpoint is immutable). User tokens are EIP-1167 clones, initialized with name, symbol, decimals, supply, owner, supply mode, and module flags.
+`TokenFactory` deploys one `YskOFT` implementation per chain (endpoint is immutable). User tokens are EIP-1167 clones, initialized with name, symbol, decimals, supply, owner, supply mode, and module flags. `YskOFT` supports `transferOwnership`, `renounceOwnership`, `renounceMinting`, and `setExempt`; `LiquidityManager` guards `addAndLock` with `ReentrancyGuard`.
 
 ## Cross-chain
 

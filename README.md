@@ -8,7 +8,7 @@ Live: [mint.ysk.hk](https://mint.ysk.hk). Source: [github.com/yanshekki/ysk-mint
 
 | | |
 |--|--|
-| **Version** | 1.4.14 |
+| **Version** | 1.5.0 |
 | **License** | MIT |
 | **Frontend** | Vite + React + TypeScript (static SPA) |
 | **Contracts** | Solidity 0.8.22, Foundry, OpenZeppelin 5.x |
@@ -26,13 +26,13 @@ Live: [mint.ysk.hk](https://mint.ysk.hk). Source: [github.com/yanshekki/ysk-mint
 
 Full walkthrough: [Product guide](./docs/product.md).
 
-- **Markets** — live DEX pools, USD quotes, and Depth USD (the pool’s dollar value). No wallet required to browse. Pair pages show token symbols, not truncated contract addresses, and a 15-minute price chart from public pool OHLCV.
+- **Markets** — live DEX pools, KPI summary strip, USD quotes, and Depth USD (the pool’s dollar value). No wallet required to browse. Pair pages use a two-column chart-first terminal showing token symbols, `15m / 1H / 4H / 1D` candles aggregated from public pool OHLCV, `BEST` pool-depth badge, and live trades.
 - **US stocks** — tokenized US stocks and ETFs as on-chain wrappers (not listed shares), on `/stocks`. Same DEX quotes and depth as Markets.
 - **Lending** — supply and borrow APY from on-chain rates. Read-only; deposit or borrow on the protocol’s site.
-- **Holdings** — look up public addresses or connect wallets. Lending, LP, staking, a dedicated NFT gallery, and activity. Quotes are DEX spots. NFTs are not priced and do not enter the USD total. Down Blockscout hosts fall back to public indexers.
-- **Launch** — guided OFT deploy, LP, and lock on supported EVM networks. You sign. Contracts are not audited.
-- **Bridge** — send this product’s OFT between linked EVM networks.
-- **Settings** — language, chains, RPC, connection limits, and address sets. Stored in this browser only.
+- **Holdings** — look up public addresses (or jump via global `⌘K` / `/` search for tokens, contracts, ENS, `.sol`, `.skr`, `.near`, and `$handle`) or connect wallets via the multi-chain Wallet Hub drawer. Allocation bar splits wallet, staking, LP, and lending USD; dedicated NFT gallery and activity tabs. Quotes are DEX spots. NFTs are not priced and do not enter the USD total. Down Blockscout hosts fall back to public indexers.
+- **Launch** — dual-column Launch Studio with live opening-price preview, resumable step checkpoints, guided OFT deploy, LP, lock, and post-launch Owner Console (`/token`) plus LP Lock Vault (`/locks` withdraw, extend, transfer) on supported EVM networks. You sign. Contracts are not audited.
+- **Bridge** — send this product’s OFT between linked EVM networks with custom amount input, optional custom recipient address, and a 3-stage delivery tracker.
+- **Settings** — theme (`Auto / Light / Dark` — Daylight Crisp & Obsidian Pro Dark), language, chains, RPC, connection limits, and address sets. Stored in this browser only.
 
 ## Support the project
 

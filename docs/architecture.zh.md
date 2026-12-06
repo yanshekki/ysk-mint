@@ -10,8 +10,8 @@
 
 1. `packages/contracts` — 列舉、錯誤、校驗庫、OFT、factory、流動性管理、鎖倉。
 2. `packages/config` — 鏈清單、LayerZero endpoint、數值常數、列舉鎖定檔、合約地址欄位（主網 factory 仍為零）。
-3. `packages/sdk` — 解碼 revert、校驗草稿、編碼 calldata。
-4. `apps/web` — 語言路由、文件標頭、錢包、市場、代幣化美股、借貸、持倉、發幣引導、設定。沒有產品 HTTP API。
+3. `packages/sdk` — 解碼 revert、校驗草稿、編碼 calldata、完整 `YskOFT` 擁有人與 `LiquidityLocker` 鎖倉金庫 ABI。
+4. `apps/web` — 深淺雙主題設計系統（`styles/theme.css`、`styles/pro-ui.css`）、`⌘K` 全局搜尋、側滑多鏈錢包中樞、語言路由、文件標頭、市場、代幣化美股、借貸、持倉駕駛艙、雙欄發幣工作台、代幣／鎖倉管理台及設定。沒有產品 HTTP API。
 
 ## 網頁應用
 
@@ -35,7 +35,7 @@ SPA 以靜態檔上傳，Cloudflare DNS proxy 開啟。Vite 把 JS／CSS 編成 
 
 ## 代幣部署
 
-`TokenFactory` 每條鏈部署一份 `YskOFT` implementation（endpoint 為 immutable）。用戶代幣是 EIP-1167 clone，初始化時寫入名稱、代號、decimals、供應、擁有人、供應模式與模組旗標。
+`TokenFactory` 每條鏈部署一份 `YskOFT` implementation（endpoint 為 immutable）。用戶代幣是 EIP-1167 clone，初始化時寫入名稱、代號、decimals、供應、擁有人、供應模式與模組旗標。`YskOFT` 支援 `transferOwnership`、`renounceOwnership`、`renounceMinting` 及 `setExempt`；`LiquidityManager` 以 `ReentrancyGuard` 保護 `addAndLock`。
 
 ## 跨鏈
 

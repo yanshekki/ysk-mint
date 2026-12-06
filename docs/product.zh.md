@@ -32,7 +32,7 @@
 
 **讀取鏈上。兌換請到場地網站。**
 
-`/pair/:chainId/:tokenA/:tokenB` 在標題、池列、表頭及 SEO 顯示代幣**代號**（例如 `SOL / USDC`），而非截斷的 mint 或合約地址。池地址留作細字技術編號。欄位為美元報價、基礎代幣儲備及深度 USD。價格圖一次取 GeckoTerminal 池 OHLCV（15 分鐘 K，最多 1000 根，約 10 日）。若該饋源沒有資料，則回退到近期池成交（EVM 讀 Swap 日誌；Solana 經 GeckoTerminal trades）。成交表最多 300 筆——Gecko `/trades` 與本機 EVM 日誌掃描都停在此上限。並非券商或 TradingView 行情。YSK Mint 並不執行兌換。若要交易，請從交易對頁開啟該去中心化交易所。
+`/pair/:chainId/:tokenA/:tokenB` 採用雙欄「圖表置頂」專業終端佈局，在標題、池列、表頭及 SEO 顯示代幣**代號**（例如 `SOL / USDC`），而非截斷的 mint 或合約地址。池地址留作細字技術編號，最深流動池標記為 `BEST`。左欄置頂互動價格圖（一次取 GeckoTerminal 池 15 分鐘 OHLCV，最多 1000 根約 10 日，支援於瀏覽器切換 `15m / 1H / 4H / 1D` 週期；若無資料則回退到 EVM Swap 日誌或 Solana GeckoTerminal 近期成交），下方為最多 300 筆成交明細。右欄列出各場地美元報價、基礎代幣儲備、深度 USD 及直達 DEX／瀏覽器按鈕。並非券商或 TradingView 行情。YSK Mint 並不執行兌換。若要交易，請從交易對頁開啟該去中心化交易所。
 
 ## 借貸
 
@@ -46,21 +46,21 @@
 
 **由你簽署。合約未經審計。**
 
-`/create` 為引導式流程。現行畫面次序：錢包 → 選鏈 → 代幣 → 規則 → 流動性 → 跨鏈 → 總覽 → 簽署 → 完成。
+`/create` 為雙欄發幣工作台，右側固定顯示即時預覽卡（按入池比例與原生幣數量估算開盤價及安全標籤）。現行畫面次序：錢包 → 選鏈 → 代幣 → 規則 → 流動性 → 跨鏈 → 總覽 → 簽署 → 完成。
 
-在已支援的 EVM 網絡，路徑會部署 OFT clone、可選流動性及可選鎖倉。原生虛擬機（Cardano、NEAR、Solana 及引導中列出的其他鏈）為獨立發行，並非 LayerZero OFT 目的地。Bonding curve 未開放。平台費預設為 0。草稿可存於 `localStorage`，直至你簽署。
+在已支援的 EVM 網絡，路徑會部署 OFT clone、可選流動性、可選鎖倉、加池後稅率／限額設定及擁有權交接／放棄，並支援多步簽署中斷後的斷點續簽。原生虛擬機（Cardano、NEAR、Solana 及引導中列出的其他鏈）為獨立發行，並非 LayerZero OFT 目的地。Bonding curve 未開放。平台費預設為 0。草稿可存於 `localStorage`，直至你簽署。
 
 ## 代幣頁與鎖倉頁
 
-**讀取 `view`。瀏覽無須簽署。**
+**瀏覽只讀 `view`；擁有人與受益人操作須錢包簽署。**
 
-`/token/:chainId/:address` 讀取名稱、代號、decimals、供應及擁有人。`/locks/:chainId/:lockId` 在鎖倉合約已配置時讀取鎖倉狀態。factory 仍為零時，兩頁會空白或失敗關閉。
+`/token/:chainId/:address` 按 `decimals` 格式化供應量，顯示供應模式、擁有權、暫停、稅率及限額旗標，並可下載驗證分享卡。若已連接錢包為 `owner()`，會解鎖擁有人管理台（`mint`、`renounceMinting`、`setPaused`、`setTax`、`setLimits`、`setBlacklisted`、`setPeer`、`transferOwnership`、`renounceOwnership`）。`/locks/:chainId/:lockId` 讀取已配置或本機 Stack 的鎖倉合約，顯示倒數進度環，並向受益人提供提領（`withdraw`）、延鎖（`extend`）及轉移受益權（`transferLock`）。未配置時失敗關閉。
 
 ## 跨鏈
 
 **報價為讀取。發送須簽署。**
 
-`/transfer` 在已連接的 EVM 上以 LayerZero `quoteSend` 報價，其後 `send` 在源鏈銷毀、在對等目的鏈增發。同一條鏈及非 EVM 網絡並非 OFT 目的地。須已設定 peer。主網 factory 仍為零，故在 factory 與 peer 上線前，主網發送無法完成。
+`/transfer` 在已連接的 EVM 上以 LayerZero `quoteSend` 報價（支援自訂代幣數量、百分比快捷鍵及可選自訂 `0x` 收款地址），其後 `send` 在源鏈銷毀、在對等目的鏈增發，並附三段式進度追蹤。同一條鏈及非 EVM 網絡並非 OFT 目的地。須已設定 peer。主網 factory 仍為零，故在 factory 與 peer 上線前，主網發送無法完成。
 
 ## 持倉
 
@@ -92,7 +92,7 @@ NFT 分頁是系列畫廊，不是報價表。仍活的 Blockscout（ETH、OP、
 
 `/settings` 分頁：
 
-- **顯示** — 語言（會改寫網址前綴）、即時狀態列、隱藏零結餘、市場交易對方向、買入／賣出顏色。
+- **顯示** — 外觀主題（跟隨系統／日間淺色／深色終端）、語言（會改寫網址前綴）、即時狀態列、隱藏零結餘、市場交易對方向、買入／賣出顏色。
 - **地址** — 已連接帳戶、額外「我的」地址、觀察組。
 - **鏈** — 開關市場及持倉掃描所用的鏈，並有主流／非主流／全部開啟／全部關閉預設。**預設為主流**（ETH、AVAX、Base、Arb、ADA、NEAR、BNB、SOL、TRX、POL、SUI、TON、APT、OP，以及主流借貸／流動倉／質押組）。同一分頁有 DeFi 掃描組（借貸、流動倉、質押 × 主流／非主流），持倉會跳過未選的協議 RPC。RPC 策略（官方／PublicNode／1RPC／dRPC）及每鏈端點，包括僅存於本瀏覽器的自訂網址。關閉即跳過，不會畫假的 0。還原預設亦回到主流。
 - **資料** — 外連連線上限（全域 1–32、每主機 1–32）及清除本機快取。
@@ -113,4 +113,4 @@ NFT 分頁是系列畫廊，不是報價表。仍活的 Blockscout（ETH、OP、
 
 ## 錢包
 
-EVM 經 RainbowKit。原生錢包經各鏈注入或選擇器介面。本應用不建立錢包，亦不持有私鑰。請在連線控制項中中斷連線。頁腳網絡標記顯示目前工作階段。
+EVM 經 RainbowKit。原生錢包經右側滑出式多鏈錢包中樞抽屜內的注入或選擇器介面連接（已連接工作階段置頂，次要生態可展開）。頂欄支援全局 `⌘K`／`/` 指令搜尋代幣、合約及解析公開名稱以即時檢視持倉。本應用不建立錢包，亦不持有私鑰。請在連線控制項中中斷連線。頁腳網絡標記顯示目前工作階段。

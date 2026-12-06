@@ -32,7 +32,7 @@ YSK launch-pool rows (when a factory is configured) appear alongside third-party
 
 **Read on-chain. Swap on the venue’s site.**
 
-`/pair/:chainId/:tokenA/:tokenB` shows token **symbols** (for example `SOL / USDC`) in the title, pool rows, headers, and SEO — not truncated mint or contract addresses. Pool addresses stay as a small technical id. Columns are USD quote, base-token reserve, and Depth USD. The price chart uses one public GeckoTerminal pool OHLCV call (15-minute candles, up to 1000 ≈ 10 days). If that feed is missing, it falls back to recent pool swaps (EVM logs; Solana via GeckoTerminal trades). The trade table shows up to 300 prints — Gecko `/trades` and our EVM log scan both stop there. It is not a broker or TradingView market feed. YSK Mint does not execute a swap. Open the DEX from the pair page when you want to trade.
+`/pair/:chainId/:tokenA/:tokenB` uses a two-column chart-first terminal showing token **symbols** (for example `SOL / USDC`) in the title, pool rows, headers, and SEO — not truncated mint or contract addresses. Pool addresses stay as a small technical id, and the deepest pool is badged `BEST`. The left column leads with the interactive price chart (one public GeckoTerminal pool OHLCV call of 15-minute candles, up to 1000 ≈ 10 days, switchable between `15m / 1H / 4H / 1D` buckets in the browser; if missing, it falls back to recent pool swaps from EVM logs or Solana GeckoTerminal trades), followed by the recent trade table (up to 300 prints). The right column lists venue quotes, base-token reserves, Depth USD, and direct DEX / explorer links. It is not a broker or TradingView market feed. YSK Mint does not execute a swap. Open the DEX from the pair page when you want to trade.
 
 ## Lending
 
@@ -46,21 +46,21 @@ This app does not take deposits. Use the protocol link on the row or asset page.
 
 **You sign. Contracts are not audited.**
 
-`/create` is a guided wizard. Current UI order: wallet → chains → token → rules → LP → omni → review → sign → live.
+`/create` is a dual-column Launch Studio with a sticky live preview card (estimated opening price in native gas coin, LP allocation, and security badges). Current UI order: wallet → chains → token → rules → LP → omni → review → sign → live.
 
-On supported EVM networks the path deploys an OFT clone, optional LP, and optional lock. Native VMs (Cardano, NEAR, Solana, and others listed in the wizard) are independent issuance, not LayerZero OFT destinations. Bonding curve is off. Platform fee defaults to 0. Drafts may sit in `localStorage` until you sign.
+On supported EVM networks the path deploys an OFT clone, optional LP, optional lock, post-LP tax/limit rules, and optional ownership transfer/renounce, with resumable checkpoints if a multi-step signature sequence is interrupted. Native VMs (Cardano, NEAR, Solana, and others listed in the wizard) are independent issuance, not LayerZero OFT destinations. Bonding curve is off. Platform fee defaults to 0. Drafts may sit in `localStorage` until you sign.
 
 ## Token and lock pages
 
-**Read `view` functions. No signature to browse.**
+**Read `view` functions to browse; owner / beneficiary actions require a wallet signature.**
 
-`/token/:chainId/:address` reads name, symbol, decimals, supply, and owner. `/locks/:chainId/:lockId` reads locker state when a locker address is configured. Both stay empty or fail closed while factories are zero.
+`/token/:chainId/:address` formats supply with `decimals`, shows supply mode, ownership, pause, tax, limit flags, and renders a downloadable verification card. When the connected wallet matches `owner()`, an Owner Console unlocks (`mint`, `renounceMinting`, `setPaused`, `setTax`, `setLimits`, `setBlacklisted`, `setPeer`, `transferOwnership`, `renounceOwnership`). `/locks/:chainId/:lockId` resolves configured or local-stack lockers, renders a countdown progress ring, and unlocks beneficiary actions (`withdraw`, `extend`, `transferLock`). Both fail closed when unconfigured.
 
 ## Bridge
 
 **Quote is a read. Send requires a signature.**
 
-`/transfer` quotes LayerZero `quoteSend` on the connected EVM, then `send` burns on source and mints on a peer destination. Same-chain and non-EVM networks are not OFT destinations. Peers must already be set. Mainnet factories remain zero, so a mainnet send will not work until factories and peers are live.
+`/transfer` quotes LayerZero `quoteSend` on the connected EVM (supporting custom token amount input, percentage presets, and an optional custom `0x` recipient), then `send` burns on source and mints on a peer destination with a 3-stage delivery tracker. Same-chain and non-EVM networks are not OFT destinations. Peers must already be set. Mainnet factories remain zero, so a mainnet send will not work until factories and peers are live.
 
 ## Holdings
 
@@ -92,7 +92,7 @@ Activity tab lists recent transactions for indexed chains, with tags where the i
 
 `/settings` tabs:
 
-- **Display** — language (changes the URL prefix), live dock, hide-zero, market pair orientation, buy/sell colors.
+- **Display** — theme (`System / Light / Dark` — Daylight Crisp and Obsidian Pro Dark), language (changes the URL prefix), live dock, hide-zero, market pair orientation, buy/sell colors.
 - **Addresses** — connected accounts, extra “mine” addresses, watch sets.
 - **Chains** — enable/disable chains for market and holdings scans, with Mainstream / Long-tail / all-on / all-off presets. **Default is Mainstream** (ETH, AVAX, Base, Arb, ADA, NEAR, BNB, SOL, TRX, POL, SUI, TON, APT, OP, plus core lending/LP/staking packs). The same tab has DeFi scan packs (lending, LP, staking × mainstream / long-tail) so holdings skip unused protocol RPC. RPC strategy (official / PublicNode / 1RPC / dRPC) and per-chain endpoints, including a custom URL stored only in this browser. Off means skip, not a fake 0. Restore defaults also returns to Mainstream.
 - **Data** — outbound connection caps (global 1–32, per-host 1–32) and wipe of the local cache.
@@ -113,4 +113,4 @@ On a first visit, if this browser has no stored locale, the app may pick from `n
 
 ## Wallets
 
-EVM via RainbowKit. Native wallets via each chain’s injected or selector API. This app does not create wallets and does not hold private keys. Disconnect from the connect control. Network chips in the footer show which sessions are active.
+EVM via RainbowKit. Native wallets via each chain’s injected or selector API inside a slide-over Multi-Chain Wallet Hub drawer (active sessions pinned at the top; secondary ecosystems collapsible). A global `⌘K` / `/` command palette searches tokens, contracts, and resolves public names for instant Holdings Peek. This app does not create wallets and does not hold private keys. Disconnect from the connect control. Network chips in the footer show which sessions are active.
