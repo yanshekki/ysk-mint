@@ -1,18 +1,19 @@
 # YSK Mint
 
-> 語言：中文（香港書面語）| [English](./README.md)
+YSK Mint 是用於鏈上市場、持倉與發幣的瀏覽器應用，並無 YSK 後端伺服器，亦不託管私鑰或資產，由你在自有錢包簽署。
 
-YSK Mint 是瀏覽器應用，用於鏈上市場、持倉與發幣。並無 YSK 後端伺服器，亦不託管私鑰或資產。由你在自有錢包簽署。
-
-線上：[mint.ysk.hk](https://mint.ysk.hk)。原始碼：[github.com/yanshekki/ysk-mint](https://github.com/yanshekki/ysk-mint)。公司：[YSK Limited](https://ysk.hk)（香港）。
+Language: [English](README.md) · 中文
 
 | | |
-|--|--|
+|---|---|
+| **公司** | [YSK Limited](https://ysk.hk/) |
+| **網站** | [https://ysk.hk/](https://ysk.hk/) |
+| **產品** | [https://mint.ysk.hk](https://mint.ysk.hk) |
+| **聯絡** | [email@ysk.hk](mailto:email@ysk.hk) |
 | **版本** | 1.5.0 |
 | **授權** | MIT |
-| **前端** | Vite + React + TypeScript（靜態 SPA） |
-| **合約** | Solidity 0.8.22、Foundry、OpenZeppelin 5.x |
-| **聯絡** | [email@ysk.hk](mailto:email@ysk.hk) |
+
+原始碼：[github.com/yanshekki/ysk-mint](https://github.com/yanshekki/ysk-mint)。
 
 ## 誠實說明
 
@@ -50,8 +51,8 @@ YSK Mint 是瀏覽器應用，用於鏈上市場、持倉與發幣。並無 YSK 
 
 ## 套件
 
-- `apps/web` — 靜態 SPA（市場、借貸、持倉、發幣、多語）
-- `packages/contracts` — Foundry（OFT、factory、LP 管理、鎖倉）
+- `apps/web` — Vite + React + TypeScript 靜態 SPA（市場、借貸、持倉、發幣、多語）
+- `packages/contracts` — Solidity 0.8.22、Foundry、OpenZeppelin 5.x（OFT、factory、LP 管理、鎖倉）
 - [`@ysk-mint/sdk`](https://www.npmjs.com/package/@ysk-mint/sdk) — 列舉、錯誤、校驗（與 Solidity 鏡像）
 - [`@ysk-mint/config`](https://www.npmjs.com/package/@ysk-mint/config) — 鏈註冊與數值上限
 
@@ -83,3 +84,9 @@ Foundry：`forge test -vv`
 - [測試網 OFT 證明](./docs/testnet-proof.zh.md)
 - [審計準備](./docs/audit-prep.zh.md)
 - [產品意圖](./docs/blueprint.zh.md)
+
+---
+
+[YSK Limited](https://ysk.hk/) · [https://ysk.hk/](https://ysk.hk/) · [email@ysk.hk](mailto:email@ysk.hk)
+
+Copyright © 2026 YSK Limited.

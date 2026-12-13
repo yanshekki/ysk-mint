@@ -1,18 +1,19 @@
 # YSK Mint
 
-> Language: English | [中文](./README.zh.md)
+YSK Mint is a browser app for on-chain markets, holdings, and token launch, with no YSK backend server, no custody of keys or assets, and signing in your own wallet.
 
-YSK Mint is a browser app for on-chain markets, holdings, and token launch. It has no YSK backend server and does not take custody of keys or assets. You sign in your own wallet.
-
-Live: [mint.ysk.hk](https://mint.ysk.hk). Source: [github.com/yanshekki/ysk-mint](https://github.com/yanshekki/ysk-mint). Company: [YSK Limited](https://ysk.hk) (Hong Kong).
+Language: [中文](README.zh.md) · English
 
 | | |
-|--|--|
+|---|---|
+| **Company** | [YSK Limited](https://ysk.hk/) |
+| **Website** | [https://ysk.hk/](https://ysk.hk/) |
+| **Product** | [https://mint.ysk.hk](https://mint.ysk.hk) |
+| **Contact** | [email@ysk.hk](mailto:email@ysk.hk) |
 | **Version** | 1.5.0 |
 | **License** | MIT |
-| **Frontend** | Vite + React + TypeScript (static SPA) |
-| **Contracts** | Solidity 0.8.22, Foundry, OpenZeppelin 5.x |
-| **Contact** | [email@ysk.hk](mailto:email@ysk.hk) |
+
+Source: [github.com/yanshekki/ysk-mint](https://github.com/yanshekki/ysk-mint).
 
 ## Honesty
 
@@ -50,8 +51,8 @@ Thank you. The app stays free to use, with no backend and no custody.
 
 ## Packages
 
-- `apps/web` — static SPA (markets, lending, holdings, launch, i18n)
-- `packages/contracts` — Foundry (OFT, factory, LP manager, locker)
+- `apps/web` — Vite + React + TypeScript static SPA (markets, lending, holdings, launch, i18n)
+- `packages/contracts` — Solidity 0.8.22, Foundry, OpenZeppelin 5.x (OFT, factory, LP manager, locker)
 - [`@ysk-mint/sdk`](https://www.npmjs.com/package/@ysk-mint/sdk) — enums, errors, validation (mirrors Solidity)
 - [`@ysk-mint/config`](https://www.npmjs.com/package/@ysk-mint/config) — chain registry and numeric bounds
 
@@ -83,3 +84,9 @@ A production web build may set `VITE_GA_MEASUREMENT_ID` (or `GA_MEASUREMENT_ID`)
 - [Testnet OFT proof](./docs/testnet-proof.md)
 - [Audit prep](./docs/audit-prep.md)
 - [Product intent](./docs/blueprint.md)
+
+---
+
+[YSK Limited](https://ysk.hk/) · [https://ysk.hk/](https://ysk.hk/) · [email@ysk.hk](mailto:email@ysk.hk)
+
+Copyright © 2026 YSK Limited.
