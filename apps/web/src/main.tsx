@@ -4,6 +4,7 @@ import { RouterProvider } from "react-router-dom";
 import "./styles.css";
 import "./styles/theme.css";
 import "./styles/pro-ui.css";
+import "./styles/ysk-arch.css";
 import { i18nReady } from "./lib/i18n.ts";
 import { router } from "./app/router.tsx";
 import { WalletProviders } from "./app/WalletProviders.tsx";

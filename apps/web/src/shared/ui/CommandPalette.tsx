@@ -198,7 +198,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       out.push({
         id: "toggle-theme",
         group: "nav",
-        title: nextTheme === "dark" ? "Obsidian Pro Dark" : "Daylight Crisp Light",
+        title: nextTheme === "dark" ? "Obsidian Dark" : "Architectural Light",
         subtitle: t("nav.settings"),
         tag: nextTheme.toUpperCase(),
         glyph: nextTheme === "dark" ? "☾" : "☀",

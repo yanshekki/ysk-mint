@@ -18,6 +18,7 @@ import { SortHead, useSort } from "../../shared/ui/SortTable.tsx";
 import { Metric } from "../../shared/ui/Metric.tsx";
 import { SegmentedTabs } from "../../shared/ui/SegmentedTabs.tsx";
 import { SkeletonRows } from "../../shared/ui/Skeleton.tsx";
+import { WipeButton } from "../../shared/ui/WipeButton.tsx";
 import { useUserSettings } from "../../lib/userSettings.ts";
 import { isTokenizedUsEquityPair } from "../../lib/usEquity.ts";
 
@@ -251,42 +252,109 @@ export function LpPage() {
     return { totalDepth, pairs: marketFiltered.length, chains: chainsSet.size };
   }, [marketFiltered]);
 
+  const tickerPairs = useMemo(() => {
+    if (!marketFiltered.length) return [];
+    return marketFiltered
+      .slice()
+      .sort((a, b) => (b.depth || 0) - (a.depth || 0))
+      .slice(0, 12);
+  }, [marketFiltered]);
+
+  const fallbackTicker = useMemo(
+    () => [t("app.tagline"), t("lp.kicker"), t("home.honesty"), t("nav.lp"), t("nav.stocks"), t("nav.lend"), t("nav.create"), t("nav.transfer")],
+    [t],
+  );
+
+  const renderTickerGroup = (suffix: string, hidden?: boolean) => (
+    <div style={{ display: "flex", alignItems: "center" }} aria-hidden={hidden || undefined}>
+      {tickerPairs.length > 0
+        ? tickerPairs.map((r) => (
+            <Link
+              key={`${r.pairId}-${suffix}`}
+              to={`/pair/${r.chainId}/${encodeURIComponent(r.tokenA)}/${encodeURIComponent(r.tokenB)}`}
+              className="ysk-ticker-item"
+              tabIndex={hidden ? -1 : undefined}
+            >
+              <span className="ysk-ticker-sym">
+                {r.symbolA}/{r.symbolB}
+              </span>
+              <span className="ysk-ticker-chain">{r.chainShort}</span>
+              <span className="ysk-ticker-price">{r.price == null ? "—" : fmtQuoteUsd(r.price)}</span>
+            </Link>
+          ))
+        : fallbackTicker.map((txt, idx) => (
+            <span key={`${idx}-${suffix}`} className="ysk-ticker-item">
+              <span className="ysk-ticker-sym">{txt}</span>
+            </span>
+          ))}
+    </div>
+  );
+
   return (
     <section className="workspace">
-      <div className="workspace-head">
-        <div>
-          <p className="text-[13px] font-extrabold uppercase tracking-[0.14em] text-text-muted">{t("lp.kicker")}</p>
-          <h1>{t("nav.lp")}</h1>
-          <p className="mt-1 text-[15px] text-text-sub">{t("lp.hint")}</p>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <SegmentedTabs
-            value="crypto"
-            items={[
-              { id: "crypto", label: t("nav.lp"), href: "/" },
-              { id: "stocks", label: t("nav.stocks"), href: "/stocks" },
-            ]}
-          />
-          <Link to="/create" className="wallet-cta" style={{ display: "inline-flex", alignItems: "center", gap: 6, height: 38, padding: "0 14px", fontSize: 13 }}>
-            ✦ {t("home.cta")}
-          </Link>
+      {/* Compact Architectural Hero Band (ysk.hk layout rhythm) */}
+      <div className="ysk-hero">
+        <div className="arch-shell">
+          <div className="ysk-hero-grid">
+            <div className="ysk-hero-lead">
+              <p className="ysk-hero-kicker">
+                {t("lp.kicker")} · {t("app.name")}
+              </p>
+              <h1 className="display-hero">{t("home.title")}</h1>
+              <p className="ysk-hero-body">{t("lp.hint")}</p>
+            </div>
+            <div className="ysk-hero-side">
+              <div className="ysk-hero-actions">
+                <WipeButton to="/create" variant="primary">
+                  ✦ {t("home.cta")}
+                </WipeButton>
+                <WipeButton to="/me" variant="secondary">
+                  {t("nav.me")}
+                </WipeButton>
+              </div>
+              <p className="ysk-hero-note">
+                {t("home.honesty")} · {t("app.tagline")}
+              </p>
+            </div>
+          </div>
+
+          <div className="ysk-hero-kpis">
+            <div className="ysk-hero-kpi">
+              <span className="ysk-hero-kpi-label">{t("lp.depth")}</span>
+              <b className="display-metric num">
+                {markets.loading && !marketStats.totalDepth ? "…" : marketStats.totalDepth > 0 ? `$${fmtCompact(marketStats.totalDepth)}` : "—"}
+              </b>
+            </div>
+            <div className="ysk-hero-kpi">
+              <span className="ysk-hero-kpi-label">{t("lp.markets")}</span>
+              <b className="display-metric num">{markets.loading && !marketStats.pairs ? "…" : marketStats.pairs}</b>
+            </div>
+            <div className="ysk-hero-kpi">
+              <span className="ysk-hero-kpi-label">{t("lp.cols.chain")}</span>
+              <b className="display-metric num">{markets.loading && !marketStats.chains ? "…" : marketStats.chains || visibleChains.length}</b>
+            </div>
+          </div>
         </div>
       </div>
+
+      {/* Subtle Infinite Ticker Marquee Strip */}
+      <div className="ysk-ticker" aria-label={t("lp.markets")}>
+        <div className="marquee-track">
+          {renderTickerGroup("a")}
+          {renderTickerGroup("b", true)}
+        </div>
+      </div>
+
       <div className="workspace-scroll">
         <div className="me-desk">
-          <div className="kpi-strip">
-            <div className="kpi-card">
-              <span className="kpi-card-label">{t("lp.depth")}</span>
-              <b className="kpi-card-val num">{markets.loading && !marketStats.totalDepth ? "…" : marketStats.totalDepth > 0 ? `$${fmtCompact(marketStats.totalDepth)}` : "—"}</b>
-            </div>
-            <div className="kpi-card">
-              <span className="kpi-card-label">{t("lp.markets")}</span>
-              <b className="kpi-card-val num">{markets.loading && !marketStats.pairs ? "…" : marketStats.pairs}</b>
-            </div>
-            <div className="kpi-card">
-              <span className="kpi-card-label">{t("lp.cols.chain")}</span>
-              <b className="kpi-card-val num">{markets.loading && !marketStats.chains ? "…" : marketStats.chains || visibleChains.length}</b>
-            </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+            <SegmentedTabs
+              value="crypto"
+              items={[
+                { id: "crypto", label: t("nav.lp"), href: "/" },
+                { id: "stocks", label: t("nav.stocks"), href: "/stocks" },
+              ]}
+            />
           </div>
           <div className="me-chips">
             <button type="button" className={`me-chip ${filter === "all" ? "me-chip-on" : ""}`} onClick={() => setChainFilter("all")}>

@@ -20,13 +20,15 @@ const queryClient = new QueryClient({
 const rkLight = lightTheme({
   accentColor: "#2563eb",
   accentColorForeground: "#ffffff",
-  borderRadius: "medium",
+  borderRadius: "none",
+  overlayBlur: "small",
 });
 
 const rkDark = darkTheme({
-  accentColor: "#3b82f6",
+  accentColor: "#2563eb",
   accentColorForeground: "#ffffff",
-  borderRadius: "medium",
+  borderRadius: "none",
+  overlayBlur: "small",
 });
 
 function CacheAccountGate({ children }: { children: ReactNode }) {

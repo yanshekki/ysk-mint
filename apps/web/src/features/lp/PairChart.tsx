@@ -74,9 +74,9 @@ export function PairTradeChart({
     if (!el || !rawCandles.length) return;
     const buy = buyColor || cssVar("--trade-buy", "#10b981");
     const sell = sellColor || cssVar("--trade-sell", "#ef4444");
-    const text = cssVar("--text-sub", resolvedTheme === "dark" ? "#94a3b8" : "#475569");
-    const grid = resolvedTheme === "dark" ? "rgba(148, 163, 184, 0.09)" : "rgba(15, 23, 42, 0.06)";
-    const bg = cssVar("--bg-white", resolvedTheme === "dark" ? "#0f1623" : "#ffffff");
+    const text = cssVar("--text-sub", resolvedTheme === "dark" ? "#a2afb2" : "#323639");
+    const grid = resolvedTheme === "dark" ? "rgba(255, 255, 255, 0.065)" : "rgba(19, 19, 20, 0.07)";
+    const bg = cssVar("--bg-card", resolvedTheme === "dark" ? "#212020" : "#ffffff");
     const chart = createChart(el, {
       layout: {
         background: { type: ColorType.Solid, color: bg },

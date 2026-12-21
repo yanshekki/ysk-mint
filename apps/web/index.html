@@ -8,17 +8,20 @@
       name="description"
       content="鏈上市場、持倉與發幣。無後端伺服器。不託管資產。合約未經審計。"
     />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#131314" />
     <script>
       (function () {
         try {
           var raw = localStorage.getItem("ysk-mint.settings");
-          var pref = raw ? (JSON.parse(raw).state || {}).theme : "system";
-          var dark =
-            pref === "dark" ||
-            (pref !== "light" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-          document.documentElement.dataset.theme = dark ? "dark" : "light";
-        } catch (e) {}
+          var parsed = raw ? JSON.parse(raw) : null;
+          var pref = parsed && parsed.state ? parsed.state.theme : "dark";
+          var light =
+            pref === "light" ||
+            (pref === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches);
+          document.documentElement.dataset.theme = light ? "light" : "dark";
+        } catch (e) {
+          document.documentElement.dataset.theme = "dark";
+        }
       })();
     </script>
     <meta name="robots" content="index,follow" />
@@ -58,7 +61,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+TC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;900&family=JetBrains+Mono:wght@500;600&family=Noto+Sans+HK:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <script type="application/ld+json" id="ysk-jsonld-org">

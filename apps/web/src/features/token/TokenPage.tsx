@@ -183,7 +183,7 @@ export function TokenPage() {
     <section className="workspace">
       <div className="workspace-head">
         <div style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0 }}>
-          <div className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-brand-blue to-brand-green text-sm font-black text-white" style={{ flexShrink: 0 }}>
+          <div className="grid h-12 w-12 place-items-center rounded-none bg-brand-blue text-sm font-black text-white" style={{ flexShrink: 0 }}>
             {(tokenSym || "OFT").slice(0, 3)}
           </div>
           <div style={{ minWidth: 0 }}>

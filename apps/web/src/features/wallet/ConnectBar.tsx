@@ -207,7 +207,7 @@ export function ConnectBar({ onOpenSearch }: { onOpenSearch?: () => void }) {
         className="icon-btn"
         onClick={() => patchSettings({ theme: resolvedTheme === "dark" ? "light" : "dark" })}
         aria-label={resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
-        title={resolvedTheme === "dark" ? "Daylight Crisp" : "Obsidian Pro Dark"}
+        title={resolvedTheme === "dark" ? "Architectural Light" : "Obsidian Dark"}
       >
         {resolvedTheme === "dark" ? (
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">

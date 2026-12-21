@@ -15,7 +15,7 @@ export function TokenRow({
 }) {
   const inner = (
     <>
-      <div className="grid h-10 w-10 place-items-center rounded-lg bg-gradient-to-br from-brand-blue to-brand-green text-xs font-black text-white">
+      <div className="grid h-10 w-10 place-items-center rounded-none bg-brand-blue text-xs font-black text-white">
         {title.slice(0, 2).toUpperCase()}
       </div>
       <div className="min-w-0">

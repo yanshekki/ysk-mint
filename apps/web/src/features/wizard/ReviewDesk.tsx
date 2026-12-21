@@ -81,7 +81,7 @@ export function StepReview() {
   return (
     <div className="review-desk">
       <div className="token-row review-id">
-        <div className="grid h-10 w-10 place-items-center rounded-lg bg-gradient-to-br from-brand-blue to-brand-green text-xs font-black text-white">
+        <div className="grid h-10 w-10 place-items-center rounded-none bg-brand-blue text-xs font-black text-white">
           {(w.symbol || "??").slice(0, 2)}
         </div>
         <div>

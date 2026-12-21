@@ -29,30 +29,26 @@ export function ShareCard({
     const W = canvas.width;
     const H = canvas.height;
 
-    // Deep obsidian background
+    // Architectural Obsidian background (aligned with ysk.hk)
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#080c14");
-    bg.addColorStop(1, "#0f172a");
+    bg.addColorStop(0, "#131314");
+    bg.addColorStop(1, "#212020");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Top signature gradient bar
-    const accent = ctx.createLinearGradient(0, 0, W, 0);
-    accent.addColorStop(0, "#2563eb");
-    accent.addColorStop(0.55, "#0d9488");
-    accent.addColorStop(1, "#10b981");
-    ctx.fillStyle = accent;
+    // Top Cobalt signature bar
+    ctx.fillStyle = "#2563eb";
     ctx.fillRect(0, 0, W, 10);
 
-    // Subtle border frame
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.2)";
+    // Hairline architectural border frame
+    ctx.strokeStyle = "#383838";
     ctx.lineWidth = 2;
     ctx.strokeRect(24, 28, W - 48, H - 52);
 
     // Header brand kicker
-    ctx.fillStyle = "#60a5fa";
-    ctx.font = "700 16px 'Plus Jakarta Sans', system-ui, sans-serif";
-    ctx.fillText(`YSK MINT · ${(chainName || "OMNICHAIN OFT").toUpperCase()}`, 52, 74);
+    ctx.fillStyle = "#3b82f6";
+    ctx.font = "700 16px 'JetBrains Mono', ui-monospace, monospace";
+    ctx.fillText(`YSK.MINT · ${(chainName || "OMNICHAIN OFT").toUpperCase()}`, 52, 74);
 
     // Token Name & Symbol
     const title = [name || t("app.name"), symbol ? `(${symbol})` : ""].filter(Boolean).join(" ");

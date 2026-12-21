@@ -28,7 +28,7 @@ export function Dropzone({
       }}
     >
       {preview ? (
-        <img src={preview} alt="" className="mx-auto h-16 w-16 rounded-xl object-cover" />
+        <img src={preview} alt="" className="mx-auto h-16 w-16 rounded-none border border-border object-cover" />
       ) : (
         t("wizard.basics.logoHint")
       )}

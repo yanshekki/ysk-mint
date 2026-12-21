@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", "Noto Sans TC", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --color-text-main: #0f172a;
-  --color-text-sub: #64748b;
-  --color-text-muted: #94a3b8;
-  --color-border: #e2e8f0;
-  --color-bg-page: #fafbfc;
-  --color-bg-white: #ffffff;
-  --color-bg-subtle: #f1f5f9;
-  --color-brand-blue: #3b82f6;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans HK", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-text-main: #ffffff;
+  --color-text-sub: #c6cccd;
+  --color-text-muted: #a2afb2;
+  --color-border: #383838;
+  --color-bg-page: #131314;
+  --color-bg-white: #212020;
+  --color-bg-subtle: #18181b;
+  --color-brand-blue: #2563eb;
   --color-brand-green: #10b981;
 }
 
@@ -58,18 +58,16 @@
 html,
 body,
 #root {
-  height: 100%;
-  max-height: 100%;
+  min-height: 100%;
 }
 #root > [data-rk] {
-  height: 100%;
-  min-height: 0;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
 #root > [data-rk] > .app {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
+  min-height: 100dvh;
 }
 #near-wallet-selector-modal,
 #near-wallet-selector-modal .nws-modal-wrapper {
@@ -85,7 +83,8 @@ html,
 body,
 #root {
   margin: 0;
-  overflow: hidden;
+  max-width: 100%;
+  overflow-x: clip;
   background: var(--bg-page);
   color: var(--text-main);
   font-family: var(--font-sans);
@@ -110,13 +109,13 @@ select {
   unicode-bidi: isolate;
 }
 .app {
-  height: 100vh;
-  height: 100dvh;
-  max-height: 100dvh;
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--bg-page);
-  overflow: hidden;
+  overflow-x: clip;
 }
 .topbar {
   height: 72px;
@@ -830,16 +829,16 @@ select {
 }
 
 .stage {
-  flex: 1;
-  min-height: 0;
+  position: relative;
+  z-index: 2;
+  flex: 1 0 auto;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
 }
 .stage > * {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
   min-width: 0;
 }
 

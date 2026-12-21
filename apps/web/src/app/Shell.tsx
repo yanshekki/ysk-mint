@@ -8,9 +8,10 @@ import { CommandPalette } from "../shared/ui/CommandPalette.tsx";
 import { LiveDock } from "../shared/ui/LiveDock.tsx";
 import { useNativeWallets } from "../lib/nativeWallets.ts";
 import { canonicalLocale, localeFromPathname, stripLocalePrefix } from "../lib/locale.ts";
+import { useResolvedTheme, useUserSettings } from "../lib/userSettings.ts";
 import { DocumentHead } from "./DocumentHead.tsx";
-import { LocaleLink } from "./LocaleLink.tsx";
-import i18n from "../lib/i18n.ts";
+import { LocaleLink, useSwitchLocale } from "./LocaleLink.tsx";
+import i18n, { LOCALES } from "../lib/i18n.ts";
 
 const EXPLORE_NAV = [
   ["/", "nav.lp"],
@@ -19,17 +20,10 @@ const EXPLORE_NAV = [
   ["/scale", "nav.scale"],
 ] as const;
 
-const TAB_NAV = [
-  ["/", "nav.lp", "markets"],
-  ["/lend", "nav.lend", "lend"],
-  ["/create", "nav.create", "create"],
-  ["/me", "nav.me", "me"],
-] as const;
-
-const MORE_LINKS = [
-  ["/stocks", "nav.stocks"],
-  ["/scale", "nav.scale"],
+const TOOL_NAV = [
+  ["/create", "nav.create"],
   ["/transfer", "nav.transfer"],
+  ["/me", "nav.me"],
   ["/settings", "nav.settings"],
 ] as const;
 
@@ -40,6 +34,14 @@ const LEGAL = [
   ["/disclaimer", "nav.disclaimer"],
 ] as const;
 
+const ECOSYSTEM_LINKS = [
+  ["https://ysk.hk/", "YSK Limited ↗"],
+  ["https://ysk.hk/products/ysk-kit", "YSK Kit ↗"],
+  ["https://ysk.hk/products/ysk-server", "YSK Server ↗"],
+  ["https://ysk.hk/products/ysk-omni", "YSK Omni ↗"],
+  ["https://github.com/yanshekki/ysk-mint", "GitHub ↗"],
+] as const;
+
 const GITHUB = "https://github.com/yanshekki/ysk-mint";
 
 function navOn(path: string, href: string) {
@@ -47,12 +49,6 @@ function navOn(path: string, href: string) {
   if (href === "/") return rest === "/" || rest.startsWith("/pair/");
   if (href === "/create") return rest === "/create" || rest.startsWith("/token/") || rest.startsWith("/locks/");
   return rest === href || rest.startsWith(href);
-}
-
-function moreOn(path: string) {
-  const rest = stripLocalePrefix(path);
-  if (MORE_LINKS.some(([href]) => navOn(path, href))) return true;
-  return LEGAL.some(([href]) => rest === href || rest.startsWith(href));
 }
 
 const APP_VERSION = import.meta.env.VITE_APP_VERSION || "";
@@ -95,57 +91,18 @@ function gasLabel(formatted?: string) {
   return ` ${n.toLocaleString(undefined, { maximumFractionDigits: 3 })}`;
 }
 
-function TabIcon({ name }: { name: (typeof TAB_NAV)[number][2] | "more" }) {
-  const common = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", "aria-hidden": true as const };
-  const stroke = { stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  if (name === "markets") {
-    return (
-      <svg {...common}>
-        <path {...stroke} d="M4 19V9M10 19V5M16 19v-7M22 19H2" />
-      </svg>
-    );
-  }
-  if (name === "create") {
-    return (
-      <svg {...common}>
-        <path {...stroke} d="M12 3l2.2 5.3L19.5 10.5l-5.3 2.2L12 18l-2.2-5.3L4.5 10.5l5.3-2.2L12 3z" />
-      </svg>
-    );
-  }
-  if (name === "lend") {
-    return (
-      <svg {...common}>
-        <rect {...stroke} x="3" y="6" width="18" height="13" rx="2" />
-        <path {...stroke} d="M3 10h18M7 14h2M12 14h2" />
-      </svg>
-    );
-  }
-  if (name === "me") {
-    return (
-      <svg {...common}>
-        <circle {...stroke} cx="12" cy="8" r="3.2" />
-        <path {...stroke} d="M5 19c1.2-3 3.7-4.5 7-4.5S17.8 16 19 19" />
-      </svg>
-    );
-  }
-  return (
-    <svg {...common}>
-      <circle cx="6" cy="12" r="1.6" fill="currentColor" />
-      <circle cx="12" cy="12" r="1.6" fill="currentColor" />
-      <circle cx="18" cy="12" r="1.6" fill="currentColor" />
-    </svg>
-  );
-}
-
 export function Shell() {
   const { t } = useTranslation();
   const loc = useLocation();
+  const switchLocale = useSwitchLocale();
+  const resolvedTheme = useResolvedTheme();
+  const patchSettings = useUserSettings((s) => s.patch);
   const chainId = useChainId();
   const { address, isConnected } = useAccount();
   const bal = useBalance({ address });
   const native = useNativeWallets();
   const chain = evmEnabledChains().find((c) => c.chainId === chainId);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
 
   useEffect(() => {
@@ -154,8 +111,18 @@ export function Shell() {
   }, [loc.pathname]);
 
   useEffect(() => {
-    setMoreOpen(false);
+    setMenuOpen(false);
+    window.scrollTo(0, 0);
   }, [loc.pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -170,13 +137,13 @@ export function Shell() {
         e.preventDefault();
         setCmdOpen(true);
       }
-      if (e.key === "Escape" && moreOpen) {
-        setMoreOpen(false);
+      if (e.key === "Escape" && menuOpen) {
+        setMenuOpen(false);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [cmdOpen, moreOpen]);
+  }, [cmdOpen, menuOpen]);
 
   const sessionChips: string[] = [];
   if (isConnected) sessionChips.push(`${chain?.short ?? "EVM"}${gasLabel(bal.data?.formatted)}`);
@@ -187,41 +154,212 @@ export function Shell() {
   if (native.aptosAddress) sessionChips.push("APT");
   if (native.tonAddress) sessionChips.push("TON");
 
+  const activeLang = LOCALES.some((l) => l.id === canonicalLocale(i18n.language))
+    ? canonicalLocale(i18n.language)
+    : "zh-HK";
+
   return (
     <div className="app">
       <DocumentHead />
-      <header className="topbar">
-        <LocaleLink to="/" className="logo">
-          <img className="logo-mark" src="/logo.svg" width={28} height={28} alt="" />
-          <span className="logo-name">{t("app.name")}</span>
-        </LocaleLink>
 
-        <nav className="top-nav-groups" aria-label={t("app.name")}>
-          {EXPLORE_NAV.map(([href, key]) => (
-            <LocaleLink key={href} to={href} className={`top-nav-link ${navOn(loc.pathname, href) ? "on" : ""}`}>
-              {t(key)}
-            </LocaleLink>
-          ))}
-          <span className="nav-divider" aria-hidden="true" />
-          <LocaleLink to="/me" className={`top-nav-link ${navOn(loc.pathname, "/me") ? "on" : ""}`}>
-            {t("nav.me")}
-          </LocaleLink>
-          <span className="nav-divider" aria-hidden="true" />
-          <LocaleLink to="/create" className={`top-nav-link top-nav-mint ${navOn(loc.pathname, "/create") ? "on" : ""}`}>
-            ✦ {t("nav.create")}
-          </LocaleLink>
-          <LocaleLink to="/transfer" className={`top-nav-link ${navOn(loc.pathname, "/transfer") ? "on" : ""}`}>
-            {t("nav.transfer")}
-          </LocaleLink>
-          <LocaleLink to="/settings" className={`top-nav-link ${navOn(loc.pathname, "/settings") ? "on" : ""}`}>
-            {t("nav.settings")}
-          </LocaleLink>
-        </nav>
+      {/* Fixed 5-column architectural grid guides (matching ysk.hk) */}
+      <div className="arch-grid-guides" aria-hidden="true">
+        <div className="arch-grid-guides__inner">
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+        </div>
+      </div>
 
-        <div className="top-right">
-          <ConnectBar onOpenSearch={() => setCmdOpen(true)} />
+      {/* Fixed 66px 5-column Architectural Navbar */}
+      <header className="topbar ysk-navbar">
+        <div className="arch-shell">
+          <div className="ysk-nav-grid">
+            <div className="ysk-nav-brand">
+              <LocaleLink to="/" className="ysk-logo-link">
+                <img src="/logo.svg" width={32} height={32} alt="YSK Mint" />
+                <span className="ysk-wordmark">
+                  YSK<span>.MINT</span>
+                </span>
+              </LocaleLink>
+            </div>
+
+            <nav className="ysk-nav-links" aria-label={t("app.name")}>
+              {EXPLORE_NAV.map(([href, key]) => (
+                <LocaleLink key={href} to={href} className={`top-nav-link ${navOn(loc.pathname, href) ? "on" : ""}`}>
+                  {t(key)}
+                </LocaleLink>
+              ))}
+              <span className="nav-divider" aria-hidden="true" />
+              <LocaleLink to="/me" className={`top-nav-link ${navOn(loc.pathname, "/me") ? "on" : ""}`}>
+                {t("nav.me")}
+              </LocaleLink>
+              <span className="nav-divider" aria-hidden="true" />
+              <LocaleLink to="/create" className={`top-nav-link top-nav-mint ${navOn(loc.pathname, "/create") ? "on" : ""}`}>
+                ✦ {t("nav.create")}
+              </LocaleLink>
+              <LocaleLink to="/transfer" className={`top-nav-link ${navOn(loc.pathname, "/transfer") ? "on" : ""}`}>
+                {t("nav.transfer")}
+              </LocaleLink>
+              <LocaleLink to="/settings" className={`top-nav-link ${navOn(loc.pathname, "/settings") ? "on" : ""}`}>
+                {t("nav.settings")}
+              </LocaleLink>
+            </nav>
+
+            <div className="ysk-nav-right">
+              <ConnectBar onOpenSearch={() => setCmdOpen(true)} />
+              <button
+                type="button"
+                className="ysk-mobile-btn"
+                aria-label={t("nav.more")}
+                aria-expanded={menuOpen}
+                aria-controls="ysk-mobile-drawer"
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                {menuOpen ? (
+                  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M4.5 4.5L15.5 15.5M15.5 4.5L4.5 15.5" stroke="currentColor" strokeWidth="1.75" />
+                  </svg>
+                ) : (
+                  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M3 5.5H17M3 10H17M3 14.5H17" stroke="currentColor" strokeWidth="1.75" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          </div>
         </div>
       </header>
+
+      {/* Mobile Hamburger Drawer (replaces bottom tab bar) */}
+      {menuOpen ? (
+        <>
+          <button
+            type="button"
+            className="ysk-drawer-backdrop"
+            aria-hidden="true"
+            tabIndex={-1}
+            onClick={() => setMenuOpen(false)}
+          />
+          <div id="ysk-mobile-drawer" className="ysk-mobile-drawer" role="dialog" aria-modal="true" aria-label={t("nav.more")}>
+            <div className="arch-shell ysk-drawer-inner">
+              <div className="ysk-drawer-tools">
+                <button
+                  type="button"
+                  className="ghost-btn"
+                  style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "0 12px" }}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setCmdOpen(true);
+                  }}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
+                    <path d="M20 20l-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
+                  <span>{t("nav.search")}</span>
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => patchSettings({ theme: resolvedTheme === "dark" ? "light" : "dark" })}
+                  aria-label={resolvedTheme === "dark" ? "Architectural Light" : "Obsidian Dark"}
+                >
+                  {resolvedTheme === "dark" ? (
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.9" />
+                      <path
+                        d="M12 3v2M12 19v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M3 12h2M19 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  ) : (
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </button>
+                <label className="sr-only" htmlFor="mobile-lang-dd">
+                  {t("nav.lang")}
+                </label>
+                <select
+                  id="mobile-lang-dd"
+                  className="lang-dd"
+                  value={activeLang}
+                  onChange={(e) => {
+                    switchLocale(e.target.value as (typeof LOCALES)[number]["id"]);
+                    setMenuOpen(false);
+                  }}
+                >
+                  {LOCALES.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <p className="ysk-drawer-sec-title">{t("nav.lp")}</p>
+                <div className="ysk-drawer-grid">
+                  {EXPLORE_NAV.map(([href, key]) => (
+                    <LocaleLink
+                      key={href}
+                      to={href}
+                      className={`ysk-drawer-link ${navOn(loc.pathname, href) ? "on" : ""}`}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      <span>{t(key)}</span>
+                      <span aria-hidden="true">→</span>
+                    </LocaleLink>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="ysk-drawer-sec-title">{t("nav.create")}</p>
+                <div className="ysk-drawer-grid">
+                  {TOOL_NAV.map(([href, key]) => (
+                    <LocaleLink
+                      key={href}
+                      to={href}
+                      className={`ysk-drawer-link ${href === "/create" ? "ysk-drawer-link--accent" : ""} ${navOn(loc.pathname, href) ? "on" : ""}`}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      <span>{href === "/create" ? `✦ ${t(key)}` : t(key)}</span>
+                      <span aria-hidden="true">→</span>
+                    </LocaleLink>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="ysk-drawer-sec-title">{t("nav.legal")}</p>
+                <div className="ysk-drawer-grid">
+                  {LEGAL.map(([href, key]) => (
+                    <LocaleLink
+                      key={href}
+                      to={href}
+                      className={`ysk-drawer-link ${navOn(loc.pathname, href) ? "on" : ""}`}
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      <span>{t(key)}</span>
+                    </LocaleLink>
+                  ))}
+                  <a href={GITHUB} target="_blank" rel="noreferrer" className="ysk-drawer-link" onClick={() => setMenuOpen(false)}>
+                    <span>{t("nav.github")}</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : null}
 
       <main className="stage">
         <Outlet />
@@ -230,79 +368,139 @@ export function Shell() {
       <LiveDock />
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
 
-      {moreOpen ? (
-        <>
-          <button type="button" className="more-sheet-backdrop" aria-hidden="true" tabIndex={-1} onClick={() => setMoreOpen(false)} />
-          <div className="more-sheet" role="dialog" aria-modal="true" aria-label={t("nav.more")}>
-            <nav className="more-sheet-nav">
-              {MORE_LINKS.map(([href, key]) => (
-                <LocaleLink key={href} to={href} className={navOn(loc.pathname, href) ? "on" : ""} onClick={() => setMoreOpen(false)}>
-                  {t(key)}
-                </LocaleLink>
-              ))}
-            </nav>
-            <nav className="more-sheet-nav more-sheet-legal" aria-label={t("nav.legal")}>
-              {LEGAL.map(([href, key]) => (
-                <LocaleLink key={href} to={href} className={navOn(loc.pathname, href) ? "on" : ""} onClick={() => setMoreOpen(false)}>
-                  {t(key)}
-                </LocaleLink>
-              ))}
-              <a href={GITHUB} target="_blank" rel="noreferrer" onClick={() => setMoreOpen(false)}>
-                {t("nav.github")}
-              </a>
-            </nav>
-          </div>
-        </>
-      ) : null}
-
-      <footer className="botbar">
-        <div className="bot-meta">
-          <LocaleLink to="/about" className="bot-powered">
-            {t("app.poweredBy")}
-          </LocaleLink>
-          <FooterVersion />
-          <a className="bot-github" href={GITHUB} target="_blank" rel="noreferrer">
-            {t("nav.github")}
-          </a>
-          <nav className="bot-legal" aria-label={t("nav.legal")}>
-            {LEGAL.map(([href, key]) => (
-              <LocaleLink key={href} to={href} className={navOn(loc.pathname, href) ? "on" : ""}>
-                {t(key)}
+      {/* Monumental 5-Column Obsidian Black Footer (matching ysk.hk) */}
+      <footer className="ysk-footer">
+        <div className="arch-shell">
+          <div className="ysk-footer-grid">
+            {/* Col 1: Brand, Contact & Trust Identity */}
+            <div>
+              <LocaleLink to="/" className="ysk-footer-brand">
+                <img src="/logo.svg" alt="YSK Mint" width={36} height={36} />
+                <span>
+                  YSK<em>.MINT</em>
+                </span>
               </LocaleLink>
-            ))}
-          </nav>
-        </div>
-        <nav className="bot-nav" aria-label={t("app.name")}>
-          {TAB_NAV.map(([href, key, icon]) => (
-            <LocaleLink
-              key={href}
-              to={href}
-              className={`${icon === "create" ? "bot-nav-mint " : ""}${navOn(loc.pathname, href) ? "on" : ""}`}
-            >
-              <TabIcon name={icon} />
-              <span>{t(key)}</span>
-            </LocaleLink>
-          ))}
-          <button
-            type="button"
-            className={`bot-more-btn ${moreOpen || moreOn(loc.pathname) ? "on" : ""}`}
-            aria-expanded={moreOpen}
-            aria-haspopup="dialog"
-            onClick={() => setMoreOpen((v) => !v)}
-          >
-            <TabIcon name="more" />
-            <span>{t("nav.more")}</span>
-          </button>
-        </nav>
-        {sessionChips.length ? (
-          <div className="bot-session">
-            {sessionChips.map((chip) => (
-              <span key={chip} className="bot-chip">
-                {chip}
-              </span>
-            ))}
+              <p className="ysk-footer-desc">{t("app.tagline")}</p>
+              <div className="ysk-footer-contact">
+                <div>{t("about.location")}</div>
+                <div>
+                  <a href="https://wa.me/85261604242" target="_blank" rel="noopener noreferrer">
+                    WhatsApp: +852 6160 4242
+                  </a>
+                </div>
+                <div>
+                  <a href="mailto:email@ysk.hk">email@ysk.hk</a>
+                </div>
+              </div>
+              <div className="ysk-footer-badges">
+                <div>{t("home.honesty")}</div>
+                <div>mint.ysk.hk</div>
+              </div>
+            </div>
+
+            {/* Col 2: On-Chain Markets */}
+            <div className="ysk-footer-col">
+              <h3>{t("nav.lp")}</h3>
+              <ul className="ysk-footer-list">
+                {EXPLORE_NAV.map(([href, key]) => (
+                  <li key={href}>
+                    <LocaleLink to={href} className={navOn(loc.pathname, href) ? "on" : ""}>
+                      {t(key)}
+                    </LocaleLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Col 3: Launch & Tools */}
+            <div className="ysk-footer-col">
+              <h3>{t("nav.create")}</h3>
+              <ul className="ysk-footer-list">
+                {TOOL_NAV.map(([href, key]) => (
+                  <li key={href}>
+                    <LocaleLink to={href} className={navOn(loc.pathname, href) ? "on" : ""}>
+                      {t(key)}
+                    </LocaleLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Col 4: YSK Ecosystem */}
+            <div className="ysk-footer-col">
+              <h3>{t("about.productsTitle")}</h3>
+              <ul className="ysk-footer-list">
+                {ECOSYSTEM_LINKS.map(([href, label]) => (
+                  <li key={href}>
+                    <a href={href} target="_blank" rel="noopener noreferrer">
+                      {label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Col 5: Legal, Open Machine Interfaces & Social */}
+            <div className="ysk-footer-col">
+              <h3>{t("nav.legal")}</h3>
+              <ul className="ysk-footer-list">
+                {LEGAL.map(([href, key]) => (
+                  <li key={href}>
+                    <LocaleLink to={href} className={navOn(loc.pathname, href) ? "on" : ""}>
+                      {t(key)}
+                    </LocaleLink>
+                  </li>
+                ))}
+                <li className="ysk-footer-geo">
+                  <a href="/llms.txt">llms.txt</a>
+                  {" · "}
+                  <a href="/sitemap.xml">sitemap.xml</a>
+                  {" · "}
+                  <a href="/robots.txt">robots.txt</a>
+                </li>
+              </ul>
+              <div className="ysk-footer-social">
+                <a href={GITHUB} target="_blank" rel="noopener noreferrer">
+                  GitHub ↗
+                </a>
+                <a href="https://ysk.hk/" target="_blank" rel="noopener noreferrer">
+                  ysk.hk ↗
+                </a>
+              </div>
+            </div>
           </div>
-        ) : null}
+        </div>
+
+        {/* Monumental Infinite Footer Wordmark Marquee */}
+        <div className="ysk-footer-marquee" aria-hidden="true">
+          <div className="marquee-track marquee-track--slow" style={{ alignItems: "center" }}>
+            <span className="ysk-footer-word">YSK MINT ·</span>
+            <span className="ysk-footer-word ysk-footer-word--cobalt">ON-CHAIN ·</span>
+            <span className="ysk-footer-word">YSK MINT ·</span>
+            <span className="ysk-footer-word ysk-footer-word--cobalt">ON-CHAIN ·</span>
+          </div>
+        </div>
+
+        <div className="ysk-footer-bottom">
+          <div className="arch-shell ysk-footer-bottom-row">
+            <div className="ysk-footer-meta">
+              <span>© 2026 YSK Limited.</span>
+              <LocaleLink to="/about" className="bot-powered">
+                {t("app.poweredBy")}
+              </LocaleLink>
+              <FooterVersion />
+            </div>
+            {sessionChips.length ? (
+              <div className="bot-session">
+                {sessionChips.map((chip) => (
+                  <span key={chip} className="bot-chip">
+                    {chip}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </div>
       </footer>
     </div>
   );

@@ -26,7 +26,7 @@ export function ProsePage({
         </div>
       </div>
       <div className="workspace-scroll">
-        <article className="legal-page">{children}</article>
+        <article className="legal-page prose-obsidian">{children}</article>
       </div>
     </section>
   );

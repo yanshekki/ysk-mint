@@ -1361,7 +1361,7 @@ export function MePage() {
                 <section className="cockpit-hero" aria-label={t("me.title")}>
                   <div className="alloc-wrap">
                     <div className="alloc-bar">
-                      {walletUsd > 0 ? <span className="alloc-seg" style={{ width: `${(walletUsd / allocSum) * 100}%`, background: "#3b82f6" }} /> : null}
+                      {walletUsd > 0 ? <span className="alloc-seg" style={{ width: `${(walletUsd / allocSum) * 100}%`, background: "#2563eb" }} /> : null}
                       {stakeUsd > 0 ? <span className="alloc-seg" style={{ width: `${(stakeUsd / allocSum) * 100}%`, background: "#10b981" }} /> : null}
                       {lpUsd > 0 ? <span className="alloc-seg" style={{ width: `${(lpUsd / allocSum) * 100}%`, background: "#8b5cf6" }} /> : null}
                       {lendUsd > 0 ? <span className="alloc-seg" style={{ width: `${(lendUsd / allocSum) * 100}%`, background: "#f59e0b" }} /> : null}
@@ -1369,7 +1369,7 @@ export function MePage() {
                     <div className="alloc-legend">
                       <div className="alloc-item">
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 650 }}>
-                          <i className="alloc-dot" style={{ background: "#3b82f6" }} />
+                          <i className="alloc-dot" style={{ background: "#2563eb" }} />
                           {t("me.wallet")}
                         </span>
                         <b className="num">{fmtUsdc(walletUsd)}</b>

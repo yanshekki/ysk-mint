@@ -33,7 +33,7 @@ export type UserSettings = {
 };
 
 export const SETTINGS_DEFAULTS: UserSettings = {
-  theme: "system",
+  theme: "dark",
   liveDock: true,
   hideZero: true,
   autoOrient: true,
@@ -117,17 +117,19 @@ export const useUserSettings = create<Store>()(
     }),
     {
       name: "ysk-mint.settings",
-      version: 4,
+      version: 5,
       migrate: (persisted, version) => {
         const s = persisted as Partial<UserSettings>;
         const defi = Array.isArray(s.disabledDefi)
           ? s.disabledDefi.filter((k): k is DefiScanKind => (DEFI_SCAN_KINDS as readonly string[]).includes(k))
           : [];
         const chains = Array.isArray(s.disabledChains) ? s.disabledChains : [];
+        const migratedTheme: ThemeMode =
+          s.theme === "light" || s.theme === "dark" ? s.theme : version < 5 ? "dark" : "system";
         const base = {
           ...SETTINGS_DEFAULTS,
           ...s,
-          theme: s.theme === "light" || s.theme === "dark" ? s.theme : ("system" as const),
+          theme: migratedTheme,
           rpcStrategy: s.rpcStrategy === "random" ? "random" : "preferred",
           rpcProvider: asRpcProvider(s.rpcProvider),
           rpcPickByChain: s.rpcPickByChain ?? {},
@@ -171,7 +173,7 @@ export function resolveTheme(theme: ThemeMode = useUserSettings.getState().theme
 }
 
 const themeSubs = new Set<() => void>();
-let currentResolvedTheme: ResolvedTheme = "light";
+let currentResolvedTheme: ResolvedTheme = "dark";
 
 export function applyTheme(theme: ThemeMode = useUserSettings.getState().theme) {
   if (typeof document === "undefined") return;
@@ -179,7 +181,7 @@ export function applyTheme(theme: ThemeMode = useUserSettings.getState().theme) 
   currentResolvedTheme = resolved;
   document.documentElement.dataset.theme = resolved;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", resolved === "dark" ? "#080c14" : "#ffffff");
+  if (meta) meta.setAttribute("content", resolved === "dark" ? "#131314" : "#f5f5f7");
   for (const fn of themeSubs) fn();
 }
 
@@ -190,7 +192,7 @@ export function useResolvedTheme(): ResolvedTheme {
       return () => themeSubs.delete(cb);
     },
     () => currentResolvedTheme,
-    () => "light",
+    () => "dark",
   );
 }
 
