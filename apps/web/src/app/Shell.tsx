@@ -7,7 +7,7 @@ import { ConnectBar } from "../features/wallet/ConnectBar.tsx";
 import { CommandPalette } from "../shared/ui/CommandPalette.tsx";
 import { LiveDock } from "../shared/ui/LiveDock.tsx";
 import { useNativeWallets } from "../lib/nativeWallets.ts";
-import { canonicalLocale, localeFromPathname, stripLocalePrefix } from "../lib/locale.ts";
+import { canonicalLocale, localeFromPathname, stripLocalePrefix, type LocaleId } from "../lib/locale.ts";
 import { useResolvedTheme, useUserSettings } from "../lib/userSettings.ts";
 import { DocumentHead } from "./DocumentHead.tsx";
 import { LocaleLink, useSwitchLocale } from "./LocaleLink.tsx";
@@ -20,12 +20,13 @@ const EXPLORE_NAV = [
   ["/scale", "nav.scale"],
 ] as const;
 
-const TOOL_NAV = [
-  ["/create", "nav.create"],
-  ["/transfer", "nav.transfer"],
-  ["/me", "nav.me"],
-  ["/settings", "nav.settings"],
-] as const;
+const LAUNCH_URL = "https://starboard.ysk.cc/launch";
+
+function meshUrlForLocale(locale: LocaleId): string {
+  if (locale === "zh-HK") return "https://mesh.ysk.hk/zh-hk/";
+  if (locale === "zh-CN") return "https://mesh.ysk.hk/zh-cn/";
+  return "https://mesh.ysk.hk/";
+}
 
 const LEGAL = [
   ["/about", "nav.about"],
@@ -47,7 +48,6 @@ const GITHUB = "https://github.com/yanshekki/ysk-mint";
 function navOn(path: string, href: string) {
   const rest = stripLocalePrefix(path);
   if (href === "/") return rest === "/" || rest.startsWith("/pair/");
-  if (href === "/create") return rest === "/create" || rest.startsWith("/token/") || rest.startsWith("/locks/");
   return rest === href || rest.startsWith(href);
 }
 
@@ -154,6 +154,15 @@ export function Shell() {
   if (native.aptosAddress) sessionChips.push("APT");
   if (native.tonAddress) sessionChips.push("TON");
 
+  const urlLocale = localeFromPathname(loc.pathname);
+  const meshUrl = meshUrlForLocale(urlLocale);
+  const toolNav = [
+    { href: LAUNCH_URL, key: "nav.create", external: true, accent: true },
+    { href: meshUrl, key: "nav.mesh", external: true, accent: false },
+    { href: "/me", key: "nav.me", external: false, accent: false },
+    { href: "/settings", key: "nav.settings", external: false, accent: false },
+  ] as const;
+
   const activeLang = LOCALES.some((l) => l.id === canonicalLocale(i18n.language))
     ? canonicalLocale(i18n.language)
     : "zh-HK";
@@ -197,12 +206,12 @@ export function Shell() {
                 {t("nav.me")}
               </LocaleLink>
               <span className="nav-divider" aria-hidden="true" />
-              <LocaleLink to="/create" className={`top-nav-link top-nav-mint ${navOn(loc.pathname, "/create") ? "on" : ""}`}>
+              <a href={LAUNCH_URL} target="_blank" rel="noopener noreferrer" className="top-nav-link top-nav-mint">
                 ✦ {t("nav.create")}
-              </LocaleLink>
-              <LocaleLink to="/transfer" className={`top-nav-link ${navOn(loc.pathname, "/transfer") ? "on" : ""}`}>
-                {t("nav.transfer")}
-              </LocaleLink>
+              </a>
+              <a href={meshUrl} target="_blank" rel="noopener noreferrer" className="top-nav-link">
+                {t("nav.mesh")}
+              </a>
               <LocaleLink to="/settings" className={`top-nav-link ${navOn(loc.pathname, "/settings") ? "on" : ""}`}>
                 {t("nav.settings")}
               </LocaleLink>
@@ -323,17 +332,31 @@ export function Shell() {
               <div>
                 <p className="ysk-drawer-sec-title">{t("nav.create")}</p>
                 <div className="ysk-drawer-grid">
-                  {TOOL_NAV.map(([href, key]) => (
-                    <LocaleLink
-                      key={href}
-                      to={href}
-                      className={`ysk-drawer-link ${href === "/create" ? "ysk-drawer-link--accent" : ""} ${navOn(loc.pathname, href) ? "on" : ""}`}
-                      onClick={() => setMenuOpen(false)}
-                    >
-                      <span>{href === "/create" ? `✦ ${t(key)}` : t(key)}</span>
-                      <span aria-hidden="true">→</span>
-                    </LocaleLink>
-                  ))}
+                  {toolNav.map((item) =>
+                    item.external ? (
+                      <a
+                        key={item.key}
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`ysk-drawer-link ${item.accent ? "ysk-drawer-link--accent" : ""}`}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <span>{item.accent ? `✦ ${t(item.key)}` : t(item.key)}</span>
+                        <span aria-hidden="true">↗</span>
+                      </a>
+                    ) : (
+                      <LocaleLink
+                        key={item.key}
+                        to={item.href}
+                        className={`ysk-drawer-link ${navOn(loc.pathname, item.href) ? "on" : ""}`}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        <span>{t(item.key)}</span>
+                        <span aria-hidden="true">→</span>
+                      </LocaleLink>
+                    ),
+                  )}
                 </div>
               </div>
 
@@ -416,11 +439,17 @@ export function Shell() {
             <div className="ysk-footer-col">
               <h3>{t("nav.create")}</h3>
               <ul className="ysk-footer-list">
-                {TOOL_NAV.map(([href, key]) => (
-                  <li key={href}>
-                    <LocaleLink to={href} className={navOn(loc.pathname, href) ? "on" : ""}>
-                      {t(key)}
-                    </LocaleLink>
+                {toolNav.map((item) => (
+                  <li key={item.key}>
+                    {item.external ? (
+                      <a href={item.href} target="_blank" rel="noopener noreferrer">
+                        {t(item.key)} ↗
+                      </a>
+                    ) : (
+                      <LocaleLink to={item.href} className={navOn(loc.pathname, item.href) ? "on" : ""}>
+                        {t(item.key)}
+                      </LocaleLink>
+                    )}
                   </li>
                 ))}
               </ul>
