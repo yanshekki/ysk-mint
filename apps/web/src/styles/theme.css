@@ -76,6 +76,16 @@ html[data-theme="dark"] {
   --text: var(--text-main);
   --muted: var(--text-sub);
   --faint: var(--text-muted);
+
+  /* Keep Tailwind v4 @theme utility tokens synchronized across themes */
+  --color-text-main: var(--text-main);
+  --color-text-sub: var(--text-sub);
+  --color-text-muted: var(--text-muted);
+  --color-border: var(--border-color);
+  --color-bg-page: var(--bg-page);
+  --color-bg-white: var(--bg-white);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-brand-blue: var(--brand-blue);
 }
 
 html[data-theme="light"] {
@@ -150,6 +160,16 @@ html[data-theme="light"] {
   --text: var(--text-main);
   --muted: var(--text-sub);
   --faint: var(--text-muted);
+
+  /* Keep Tailwind v4 @theme utility tokens synchronized in Light Mode */
+  --color-text-main: var(--text-main);
+  --color-text-sub: var(--text-sub);
+  --color-text-muted: var(--text-muted);
+  --color-border: var(--border-color);
+  --color-bg-page: var(--bg-page);
+  --color-bg-white: var(--bg-white);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-brand-blue: var(--brand-blue);
 }
 
 /* Semantic badge & surface harmonization across themes */

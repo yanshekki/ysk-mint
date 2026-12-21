@@ -521,21 +521,30 @@ html[dir="rtl"] .ysk-nav-right .lang-dd {
 }
 .ysk-drawer-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--border-color);
 }
 .ysk-drawer-tools .lang-dd {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   max-width: none;
   height: 40px;
   border-radius: 0;
   background: var(--bg-canvas);
 }
-.ysk-drawer-tools .ghost-btn,
+.ysk-drawer-tools .ghost-btn {
+  flex: 1 1 100%;
+  justify-content: flex-start;
+  height: 40px;
+  border-radius: 0;
+  background: var(--bg-canvas);
+}
 .ysk-drawer-tools .icon-btn {
   height: 40px;
+  width: 40px;
   border-radius: 0;
   background: var(--bg-canvas);
 }
@@ -632,7 +641,7 @@ html[lang^="zh"] .workspace-head h1 {
   width: 100%;
   max-width: 1920px;
   margin-inline: auto;
-  padding: 24px clamp(16px, 1.65vw, 32px) 56px;
+  padding: 24px clamp(16px, 1.65vw, 32px) 84px;
 }
 .workspace-scroll:has(.wallet-desk) > .me-desk,
 .wallet-desk,
@@ -640,6 +649,22 @@ html[lang^="zh"] .workspace-head h1 {
   flex: none;
   max-height: none;
   overflow: visible;
+}
+.wallet-pane {
+  height: 580px;
+  max-height: 600px;
+  min-height: 440px;
+  overflow: hidden;
+}
+.wallet-pane .holdings {
+  flex: 1 1 auto;
+  min-height: 160px;
+  overflow: hidden;
+}
+.wallet-pane .holdings-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 .oft-desk {
   flex: none;
@@ -1059,6 +1084,11 @@ a.ysk-ticker-item:hover {
 .set-switch i,
 .donate-table-wrap,
 .chain-group,
+.scale-card,
+.scale-swap,
+.scale-bar,
+.scale-bar span,
+.set-leg,
 .me-quote-btn {
   border-radius: 0 !important;
 }
@@ -1184,6 +1214,29 @@ a.ysk-ticker-item:hover {
 .legal-page a {
   color: var(--cobalt-bright);
 }
+html[data-theme="dark"] .me-brand-link,
+html[data-theme="dark"] .transfer-paste,
+html[data-theme="dark"] .me-nft-fold,
+html[data-theme="dark"] .legal-page a,
+html[data-theme="dark"] .holding-meta b > a:not(.me-brand-link) {
+  color: #60a5fa;
+}
+html[data-theme="dark"] .me-brand-link:hover,
+html[data-theme="dark"] .transfer-paste:hover,
+html[data-theme="dark"] .legal-page a:hover {
+  color: #93c5fd;
+}
+/* Boost dark/monochrome token icons on Obsidian surfaces */
+html[data-theme="dark"] .me-chip img[src*="apt"],
+html[data-theme="dark"] .wallet-eco-ico img[src*="apt"],
+html[data-theme="dark"] .cmd-item-ico img[src*="apt"],
+html[data-theme="dark"] img.holding-ico[src*="apt"] {
+  background: rgba(255, 255, 255, 0.92);
+  padding: 2px;
+}
+html[data-theme="dark"] img[src*="ada.png"] {
+  filter: brightness(1.8) saturate(1.25);
+}
 .prose-obsidian code {
   font-family: var(--font-mono);
   background: var(--brand-tint);
@@ -1207,17 +1260,19 @@ a.ysk-ticker-item:hover {
 
 /* Floating LiveDock pill — clean bottom-corner placement with no bottom bar */
 .live-pill {
-  bottom: 18px;
-  inset-inline-end: 18px;
+  bottom: 14px;
+  inset-inline-end: 14px;
 }
 .live-dock {
-  bottom: 18px !important;
-  inset-inline-end: 18px !important;
+  bottom: 14px !important;
+  inset-inline-end: 14px !important;
   border: 1px solid var(--border-strong);
   background: var(--bg-nav);
   box-shadow: var(--shadow-lg);
 }
 .live-pill-btn {
+  height: 32px;
+  padding: 0 10px;
   background: var(--bg-nav);
   border: 1px solid var(--border-strong);
   border-inline-start: 3px solid var(--cobalt);
@@ -1227,6 +1282,52 @@ a.ysk-ticker-item:hover {
 }
 .live-pill-btn:hover {
   border-color: var(--cobalt-bright);
+}
+
+/* Mobile Responsive Specificity & Ergonomics Fixes */
+@media (max-width: 640px) {
+  .workspace-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .kpi-strip {
+    grid-template-columns: 1fr;
+  }
+  .workspace-scroll:has(.wallet-desk) .wallet-panes {
+    grid-template-columns: 1fr;
+  }
+  .wallet-pane {
+    height: auto;
+    max-height: 520px;
+    min-height: 380px;
+  }
+  .me-token.me-token-5.me-token-lend-range,
+  .me-token.me-token-5.me-token-markets {
+    grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "ico name name name"
+      "ico m1 m2 m3";
+  }
+  .me-token.me-token-5.me-token-lend {
+    grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "ico name name name"
+      "ico m1 m2 m3"
+      "acts acts acts acts";
+  }
+  .me-token.me-token-5.me-token-markets .me-value,
+  .me-token.me-token-5.me-token-lend-range .me-metric {
+    overflow: visible;
+    text-overflow: unset;
+  }
+  .set-ctrl .me-chips {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .set-ctrl .me-chip {
+    flex-shrink: 1;
+  }
 }
 
 /* Reduced motion support (matching ysk.hk) */

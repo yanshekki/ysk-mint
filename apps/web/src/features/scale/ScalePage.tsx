@@ -258,6 +258,8 @@ export function ScalePage() {
           await new Promise((r) => window.setTimeout(r, 1600 * (i + 1)));
         }
         if (!got) setFailed(true);
+      } catch {
+        if (!cancelled) setFailed(true);
       } finally {
         if (!cancelled) setBusy(false);
       }
